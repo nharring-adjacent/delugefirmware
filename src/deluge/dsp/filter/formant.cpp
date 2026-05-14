@@ -31,24 +31,28 @@ namespace deluge::dsp::filter {
 namespace {
 
 // Vowel + fricative + nasal preset table. Each row is the three formant peak frequencies (Hz)
-// and per-formant Q. Order is curated so morphing top-to-bottom moves through musically
-// related sounds: open vowels → closed vowels → voiced fricatives → unvoiced fricatives → nasals.
-// Numbers cribbed from standard phonetics references (Peterson & Barney etc.) and adapted
-// for musical recognisability rather than scientific accuracy.
+// and per-formant Q. setConfig blends linearly between adjacent rows as MORPH sweeps 0→1, so
+// the row order *is* the morph path — it's curated to trace one continuous arc through formant
+// space rather than jump around. morph=0 is the darkest/most closed timbre (nasals, close back
+// vowel); it opens through the vowels, crosses the voiced fricative /v/, and ends at the
+// brightest sibilant /s/ at morph=1. The single unavoidable leap is /v/→/sh/ — the voiced /
+// unvoiced fricative boundary is a genuine category jump in formant space, so it's placed once,
+// deliberately, rather than scattered. Numbers cribbed from standard phonetics references
+// (Peterson & Barney etc.) and adapted for musical recognisability over scientific accuracy.
 struct Preset {
 	float f1, f2, f3;
 	float q1, q2, q3;
 };
 
 constexpr Preset kPresets[] = {
+    {350.f, 1600.f, 2200.f, 12.f, 10.f, 10.f}, // /nn/ — nasal n
+    {300.f, 1100.f, 2200.f, 12.f, 10.f, 10.f}, // /mm/ — nasal m
+    {300.f, 870.f, 2240.f, 14.f, 10.f, 10.f},  // /oo/ — close back
+    {570.f, 840.f, 2410.f, 12.f, 10.f, 10.f},  // /oh/
     {700.f, 1220.f, 2600.f, 12.f, 10.f, 10.f}, // /aa/ — open back
     {530.f, 1840.f, 2480.f, 12.f, 10.f, 10.f}, // /eh/
-    {400.f, 2000.f, 2550.f, 14.f, 10.f, 10.f}, // /ih/
-    {570.f, 840.f, 2410.f, 12.f, 10.f, 10.f},  // /oh/
-    {300.f, 870.f, 2240.f, 14.f, 10.f, 10.f},  // /oo/
-    {600.f, 1500.f, 2500.f, 8.f, 6.f, 6.f},    // /v/ — voiced labiodental
-    {300.f, 1100.f, 2200.f, 12.f, 10.f, 10.f}, // /mm/ — nasal m
-    {350.f, 1600.f, 2200.f, 12.f, 10.f, 10.f}, // /nn/ — nasal n
+    {400.f, 2000.f, 2550.f, 14.f, 10.f, 10.f}, // /ih/ — close front
+    {600.f, 1500.f, 2500.f, 8.f, 6.f, 6.f},    // /v/ — voiced labiodental (bridge into fricatives)
     {1750.f, 2600.f, 3500.f, 5.f, 4.f, 4.f},   // /sh/
     {2500.f, 4500.f, 7000.f, 4.f, 3.f, 3.f},   // /f/
     {2500.f, 5500.f, 8500.f, 4.f, 3.f, 3.f},   // /th/
