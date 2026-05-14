@@ -167,7 +167,9 @@ q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 	    (a.q3 + frac * (b.q3 - a.q3)) * qMul,
 	};
 
-	// Compute BP biquad coefficients per RBJ cookbook (constant skirt gain, peak gain = Q).
+	// Compute BP biquad coefficients per RBJ cookbook. This is the *constant 0 dB peak gain* form
+	// (b0 = alpha/a0, not Q*alpha/a0) — each formant peaks at unity regardless of Q, which is what
+	// keeps the three-way parallel sum inside the `input >> 2` headroom in doFormant.
 	// Trig comes from the codebase's 256-entry Q31 sine LUT instead of libm sinf/cosf — saves
 	// roughly 6 µs per setConfig call on Cortex-A9 (no hardware transcendentals). The LUT's
 	// ~15-bit accuracy is far more than enough for biquad coefficient precision; the audible

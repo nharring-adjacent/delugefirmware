@@ -31,18 +31,26 @@ namespace deluge::dsp {
 
 namespace {
 
-// Map Q31 fold amount [0, 2^31] to a Q15 gain multiplier in roughly [1.0, 5.0).
-// At fold=0, gain=1.0 (pure sine). At fold=2^31, gain~=5.0 (multiple folds).
+// Map fold amount magnitude to a Q15 gain multiplier in roughly [1.0, 5.0).
+// At fold=0, gain=1.0 (pure sine). At full fold, gain~=5.0 (multiple folds).
 [[gnu::always_inline]] inline int32_t foldGainQ15(int32_t fold) {
-	// (1.0 + fold * 4.0) in Q15: 1<<15 + ((fold >> 16) << 2) clamped to int32 range.
-	uint32_t mag = (uint32_t)fold;
-	return (int32_t)((1u << 15) + ((mag >> 14) & 0x1FFFFu));
+	// `fold` is the bipolar PHASE_WIDTH param — only its magnitude is a meaningful fold depth, so
+	// take the absolute value (negation in unsigned so fold==INT32_MIN is well-defined).
+	uint32_t mag = (fold < 0) ? -(uint32_t)fold : (uint32_t)fold;
+	// (1.0 + mag * 4.0) in Q15. Clamp the scaled term rather than masking it: for large `mag`,
+	// `mag >> 14` exceeds 0x1FFFF and a bitwise mask would wrap the gain back down toward 1.0.
+	uint32_t scaled = mag >> 14;
+	if (scaled > 0x1FFFFu) {
+		scaled = 0x1FFFFu;
+	}
+	return (int32_t)((1u << 15) + scaled);
 }
 
-// Triangular fold: takes a signed Q31 value (possibly outside [-1, +1] due to gain) and folds
-// it back into [-1, +1] via a period-4 triangle wave. Edge-case-safe across the whole int32 range.
+// Triangular fold: takes a signed value (well outside [-1, +1] once the fold gain is applied —
+// up to ~5x Q31, which is why the argument is int64) and folds it back into [-1, +1] via a
+// period-4 triangle wave. Edge-case-safe across the whole input range.
 // Implemented in float — ~5 float ops per sample, acceptable for an explicitly "character" osc.
-[[gnu::always_inline]] inline int32_t triangleFoldQ31(int32_t x) {
+[[gnu::always_inline]] inline int32_t triangleFoldQ31(int64_t x) {
 	float xf = (float)x / (float)ONE_Q31;
 	// Triangle wave with period 4, peaks at ±1, zero crossings at 0 and 2.
 	// out = 1 - |((xf + 1) mod 4) - 2|
@@ -80,8 +88,9 @@ void renderWavefolder(uint32_t phase, uint32_t phaseIncrement, int32_t fold, int
 		phaseNow += phaseIncrement;
 		// Bandlimited sine via the 256-entry LUT (returns Q31).
 		int32_t sineQ31 = getSine(phaseNow);
-		// Scale: Q31 * Q15 >> 15 keeps the value Q31-ish but headroom for folds is in the saturation of the fold.
-		int32_t scaled = (int32_t)(((int64_t)sineQ31 * gainQ15) >> 15);
+		// Q31 sine * Q15 gain >> 15 — the fold gain (up to ~5x) pushes this well past Q31, so it
+		// must stay int64; casting to int32 here would wrap before triangleFoldQ31 could fold it.
+		int64_t scaled = ((int64_t)sineQ31 * gainQ15) >> 15;
 		scaled += bias;
 		int32_t folded = triangleFoldQ31(scaled);
 

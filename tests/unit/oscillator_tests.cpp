@@ -81,6 +81,40 @@ TEST(OscillatorTests, WavefolderRespondsToFoldAmount) {
 	CHECK(clean != folded);
 }
 
+TEST(OscillatorTests, WavefolderFoldSignIsSymmetric) {
+	// `fold` is the bipolar PHASE_WIDTH param; only its magnitude is a meaningful fold depth, so
+	// +fold and -fold of equal magnitude must produce identical output. The old foldGainQ15 cast
+	// straight to unsigned and bit-masked, so a negative fold wrapped to a different gain.
+	Buffer pos;
+	Buffer neg;
+	deluge::dsp::renderWavefolder(0, phaseIncrementForA4, 0x50000000, 0, INT32_MAX, 0, false, pos.ptr(), kSamples);
+	deluge::dsp::renderWavefolder(0, phaseIncrementForA4, -0x50000000, 0, INT32_MAX, 0, false, neg.ptr(), kSamples);
+	for (int32_t i = 0; i < kSamples; ++i) {
+		CHECK_EQUAL(pos.data[i], neg.data[i]);
+	}
+}
+
+TEST(OscillatorTests, WavefolderHighFoldStaysContinuous) {
+	// triangleFold(gain * sine) is a continuous waveform — adjacent samples can't jump far. The
+	// old code cast the gained sine (up to ~5x Q31) to int32, which wrapped near the sine's peaks
+	// and dropped a full-scale discontinuity into the output. At full fold the largest legitimate
+	// adjacent-sample step stays well under Q30; an int32 wrap blows past it.
+	Buffer buf;
+	deluge::dsp::renderWavefolder(0, phaseIncrementForA4, 0x7FFFFFFF, 0, INT32_MAX, 0, false, buf.ptr(), kSamples);
+	CHECK(buf.hasFinite());
+	int64_t maxDelta = 0;
+	for (int32_t i = 1; i < kSamples; ++i) {
+		int64_t d = (int64_t)buf.data[i] - buf.data[i - 1];
+		if (d < 0) {
+			d = -d;
+		}
+		if (d > maxDelta) {
+			maxDelta = d;
+		}
+	}
+	CHECK(maxDelta < (1 << 30));
+}
+
 TEST(OscillatorTests, PhaseDistortionSawProducesAudio) {
 	Buffer buf;
 	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForA4, 0x40000000, INT32_MAX, 0, false, buf.ptr(),

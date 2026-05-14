@@ -82,12 +82,15 @@ q31_t PhaserFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mod
 	}
 	a = (q31_t)(aF * (float)ONE_Q31);
 
-	// Resonance → wet/dry balance. At res=0 we get pure dry (no phasing); at max res we get equal mix
-	// (deepest notches). Halve so the sum doesn't saturate. `resonance` arrives in the raw 0..~2^29
-	// range (see svf.cpp: "raw resonance is 0 - 536870896"); shift <<2 to bring it to Q31 0..1.
+	// Resonance → wet/dry balance. At res=0 we get pure dry (unity bypass, no phasing); at max res
+	// we get full wet (deepest notches). The two coefficients sum to ONE_Q31, so the crossfade is
+	// unity-gain — the `out << 1` in doPhaser only compensates the multiply's inherent halving, so
+	// halving the coefficients here (as this used to) left the whole filter a permanent 6 dB down.
+	// `resonance` arrives in the raw 0..~2^29 range (see svf.cpp: "raw resonance is 0 - 536870896");
+	// shift <<2 to bring it to Q31 0..1.
 	q31_t resNorm = lshiftAndSaturate<2>(resonance < 0 ? -resonance : resonance);
-	wetMix = resNorm >> 1;
-	dryMix = (ONE_Q31 - resNorm) >> 1;
+	wetMix = resNorm;
+	dryMix = ONE_Q31 - resNorm;
 
 	// Morph → feedback. Sign of morph picks self-resonant character: positive = bright/peaky,
 	// negative = darker. Clamp magnitude to <1 so the loop doesn't blow up.

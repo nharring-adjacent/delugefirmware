@@ -92,6 +92,27 @@ TEST(FilterTests, PhaserDoesntBlowUpWithHighFeedback) {
 	CHECK(buf.hasFinite());
 }
 
+TEST(FilterTests, PhaserAtZeroResonanceIsUnityDry) {
+	// At resonance 0 the phaser is pure dry, and it must pass through at unity — not -6 dB. The
+	// dry/wet coefficients were each >>1'd without compensation, leaving the whole filter a
+	// permanent 6 dB down even with no phasing engaged.
+	deluge::dsp::filter::PhaserFilter f{};
+	f.reset(false);
+	f.configure(INT32_MAX / 2, 0, FilterMode::PHASER, INT32_MAX / 4, INT32_MAX);
+
+	Buffer buf;
+	fillSine(buf);
+	int64_t inputEnergy = buf.sumSquares();
+
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	CHECK(buf.hasFinite());
+	int64_t outputEnergy = buf.sumSquares();
+	// Within ~1 dB of unity. The -6 dB bug lands output energy at ~1/4 of the input.
+	CHECK(outputEnergy > inputEnergy * 7 / 10);
+	CHECK(outputEnergy < inputEnergy * 3 / 2);
+}
+
 TEST(FilterTests, CombResonatesAtTunedDelay) {
 	deluge::dsp::filter::CombFilter f{};
 	f.reset(false);
@@ -218,4 +239,31 @@ TEST(FilterTests, FormantStereoIndependent) {
 	for (auto v : stereo) {
 		CHECK(v != INT32_MIN);
 	}
+}
+
+TEST(FilterTests, FormantHighResonanceStaysBounded) {
+	// The three parallel BP biquads use the RBJ constant-0-dB-peak form, so each peaks at unity
+	// regardless of Q — that's what keeps the `input >> 2` headroom in doFormant adequate. Drive a
+	// strong tone through a max-resonance formant and confirm the summed output stays well within
+	// range. Guards against a regression to the peak-gain-Q form, where a high-Q formant would
+	// overflow the biquad state on an on-formant input.
+	deluge::dsp::filter::FormantFilter f{};
+	f.reset(false);
+	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::FORMANT, INT32_MAX / 3, INT32_MAX);
+
+	Buffer buf;
+	fillSine(buf); // half-scale 440 Hz tone
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	CHECK(buf.hasFinite());
+	// Three 0 dB-peak band-passes summed off a half-scale input stay comfortably below full scale;
+	// a peak-gain-Q biquad overflowing its state would blow past this.
+	int32_t peak = 0;
+	for (auto v : buf.data) {
+		int32_t a = v < 0 ? -v : v;
+		if (a > peak) {
+			peak = a;
+		}
+	}
+	CHECK(peak < INT32_MAX / 2);
 }
