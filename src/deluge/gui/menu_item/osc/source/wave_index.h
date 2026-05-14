@@ -33,8 +33,10 @@ public:
 		if (sound->getSynthMode() == SynthMode::FM) {
 			return false;
 		}
-		// Wavetable position, hypersaw mix and wavefolder DC offset all share this slot.
-		if (source.oscType == OscType::HYPERSAW || source.oscType == OscType::WAVEFOLDER) {
+		// Wavetable position, hypersaw mix, supersaw stereo spread and wavefolder DC offset all
+		// share this slot.
+		if (source.oscType == OscType::HYPERSAW || source.oscType == OscType::SUPERSAW
+		    || source.oscType == OscType::WAVEFOLDER) {
 			return true;
 		}
 		return source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded();

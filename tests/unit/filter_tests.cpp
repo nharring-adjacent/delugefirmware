@@ -138,6 +138,33 @@ TEST(FilterTests, CombHeavyDampingRunsCleanly) {
 	CHECK(b2.sumSquares() > 0);
 }
 
+TEST(FilterTests, CombPassesDrySignalAtLowResonance) {
+	// A standalone comb *filter* must mix the dry input back in — the freeverb comb topology it
+	// was copied from returns only the delay-line tail, which at low feedback degenerates to a
+	// plain delay (no comb interference, no audible character on a static note). The dry input
+	// must appear immediately at the output, not just delayLen samples later.
+	deluge::dsp::filter::CombFilter f{};
+	f.reset(false);
+	// Low resonance (feedback ~0), no damping — the case where the old topology went silent.
+	f.configure(1 << 24, 0, FilterMode::COMB, 0, INT32_MAX);
+
+	Buffer buf;
+	buf.clear();
+	buf.data[0] = INT32_MAX / 4; // single impulse
+
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	CHECK(buf.hasFinite());
+	// The dry impulse must pass straight through to sample 0.
+	CHECK(buf.data[0] > (1 << 28));
+	// ...and the comb's delayed copy must still show up somewhere in the tail.
+	int64_t tailEnergy = 0;
+	for (int32_t i = 1; i < kSamples; ++i) {
+		tailEnergy += (int64_t)buf.data[i] * buf.data[i];
+	}
+	CHECK(tailEnergy > 0);
+}
+
 TEST(FilterTests, FormantPassesAudio) {
 	deluge::dsp::filter::FormantFilter f{};
 	f.reset(false);

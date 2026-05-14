@@ -41,7 +41,12 @@ namespace deluge::dsp::filter {
 		idx = 0;
 	}
 
-	return output;
+	// Mix the dry input back in. freeverb's comb returns *only* the delay-line output because the
+	// reverb sums eight of them and mixes dry at the top level — but as a standalone comb *filter*
+	// there is no dry path anywhere downstream, so returning only the wet tail degenerates to a
+	// plain delay at low feedback (no comb interference, no audible character on a static note).
+	// input + output gives the actual comb: a feedforward comb at feedback=0, resonant above it.
+	return add_saturate(input, output);
 }
 
 [[gnu::hot]] void CombFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {

@@ -221,6 +221,7 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_DAMPING_SHORT, "DAMP"},
         {STRING_FOR_PHASE_DISTORTION, "Phase distortion"},
         {STRING_FOR_HYPERSAW, "Hypersaw"},
+        {STRING_FOR_SUPERSAW, "Supersaw"},
         {STRING_FOR_CZ_SHAPE, "CZ shape"},
         {STRING_FOR_CZ_SAW, "Saw"},
         {STRING_FOR_CZ_SQUARE, "Square"},

@@ -50,6 +50,7 @@
 #include "dsp/oscillators/basic_waves.h"
 #include "dsp/oscillators/hypersaw.h"
 #include "dsp/oscillators/oscillator.h"
+#include "dsp/oscillators/supersaw.h"
 #include "util/misc.h"
 #include <cstring>
 #include <new>
@@ -2396,7 +2397,7 @@ dontUseCache: {}
 			// Or regular wave
 		}
 		else if (sound.sources[s].oscType == OscType::HYPERSAW) {
-			// Hypersaw is rendered directly with access to the VUPS's hypersawPhases[7] state, bypassing
+			// Hypersaw is rendered directly with access to the VUPS's sawStackPhases[7] state, bypassing
 			// renderOsc (which only knows about a single phase accumulator). Spread is taken from the
 			// PHASE_WIDTH param, Mix from the WAVE_INDEX value — both already wired through the standard
 			// mod matrix so envelopes/LFOs reach them for free.
@@ -2409,7 +2410,7 @@ dontUseCache: {}
 				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
 			}
 
-			dsp::renderHypersaw(phaseIncrement, spread, mix, unisonParts[u].sources[s].hypersawPhases, sourceAmplitude,
+			dsp::renderHypersaw(phaseIncrement, spread, mix, unisonParts[u].sources[s].sawStackPhases, sourceAmplitude,
 			                    amplitudeIncrement, true, renderBuffer, numSamples);
 
 			if (stereoBuffer) {
@@ -2418,6 +2419,17 @@ dontUseCache: {}
 					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
 				}
 			}
+		}
+		else if (sound.sources[s].oscType == OscType::SUPERSAW) {
+			// Supersaw shares the sawStackPhases[7] state but has its own per-saw stereo panning, so
+			// renderSupersaw accumulates straight into oscBuffer — interleaved L/R when stereoBuffer is
+			// set, mono otherwise (no field to spread into). Detune comes from the PHASE_WIDTH param,
+			// Stereo Spread from the WAVE_INDEX value — both already wired through the mod matrix.
+			int32_t detune = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t stereoSpread = sourceWaveIndexesLastTime[s];
+
+			dsp::renderSupersaw(phaseIncrement, detune, stereoSpread, unisonParts[u].sources[s].sawStackPhases,
+			                    sourceAmplitude, amplitudeIncrement, true, stereoBuffer, oscBuffer, numSamples);
 		}
 		else [[likely]] {
 			uint32_t oscSyncPosThisUnison;

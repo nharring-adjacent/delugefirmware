@@ -41,9 +41,9 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
 
 	// Character oscillators bypass the entire legacy pulseWidth → osc-sync rewrite path below. They
 	// reinterpret pulseWidth as DCW/Fold and sourceWaveIndex as DC-offset, and they don't support
-	// hard osc-sync (which would conflict semantically). HYPERSAW shouldn't normally arrive here —
-	// the main voice render path dispatches it directly — but if it does (e.g. via the ringmod path),
-	// we silently no-op since hypersaw is not ringmoddable.
+	// hard osc-sync (which would conflict semantically). HYPERSAW/SUPERSAW shouldn't normally arrive
+	// here — the main voice render path dispatches them directly — but if one does (e.g. via the
+	// ringmod path), we silently no-op since the saw-stack oscillators are not ringmoddable.
 	if (type == OscType::PHASE_DISTORTION) [[unlikely]] {
 		dsp::renderPhaseDistortion(czShape, phase, phaseIncrement, (int32_t)pulseWidth, amplitude, amplitudeIncrement,
 		                           applyAmplitude, bufferStart, numSamples);
@@ -54,8 +54,8 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
 		                      amplitudeIncrement, applyAmplitude, bufferStart, numSamples);
 		return;
 	}
-	if (type == OscType::HYPERSAW) [[unlikely]] {
-		AudioEngine::logAction("Osc:Hypersaw-noop-via-renderOsc");
+	if (type == OscType::HYPERSAW || type == OscType::SUPERSAW) [[unlikely]] {
+		AudioEngine::logAction("Osc:SawStack-noop-via-renderOsc");
 		return;
 	}
 

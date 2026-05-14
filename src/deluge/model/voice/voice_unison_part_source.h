@@ -47,8 +47,9 @@ public:
 	LivePitchShifter* livePitchShifter = nullptr;
 	DxVoice* dxVoice = nullptr;
 
-	// Per-saw phase accumulators for OscType::HYPERSAW. Inline rather than side-allocated:
-	// 28 bytes per VUPS, only nonzero when hypersaw is the active oscillator type. Mirrors
-	// the existing pattern of dxVoice/voiceSample/livePitchShifter being null when unused.
-	uint32_t hypersawPhases[7] = {0};
+	// Per-saw phase accumulators for the 7-saw stack oscillators (OscType::HYPERSAW and
+	// OscType::SUPERSAW). Inline rather than side-allocated: 28 bytes per VUPS, only nonzero
+	// when one of those types is active. Mirrors the existing pattern of
+	// dxVoice/voiceSample/livePitchShifter being null when unused.
+	uint32_t sawStackPhases[7] = {0};
 };

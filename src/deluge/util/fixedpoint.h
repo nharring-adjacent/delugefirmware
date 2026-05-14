@@ -175,10 +175,15 @@ static inline q31_t multiply_subtract_32x32_rshift32_rounded(q31_t sum, q31_t a,
 	return (int32_t)((((((int64_t)sum) << 32) - ((int64_t)a * b)) + 0x80000000) >> 32);
 }
 
-// computes limit((val >> rshift), 2**bits)
+// Saturate `val` to a signed `bits`-bit range — matches the ARM `ssat` instruction used on
+// hardware: clamps to [-2^(bits-1), 2^(bits-1)-1]. (The previous fallback returned
+// `min(val, 1 << bits)`, which used the wrong ceiling, never clamped the negative side, and
+// could itself overflow when the caller shifted the result back up.)
 template <uint8_t bits>
 static inline int32_t signed_saturate(int32_t val) {
-	return std::min(val, 1 << bits);
+	constexpr int32_t max = (int32_t)((1u << (bits - 1)) - 1u);
+	constexpr int32_t min = -max - 1;
+	return val > max ? max : (val < min ? min : val);
 }
 
 static inline int32_t add_saturate(int32_t a, int32_t b) __attribute__((always_inline, unused));

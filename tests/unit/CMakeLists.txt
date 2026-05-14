@@ -65,6 +65,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/dsp/oscillators/phase_distortion.cpp
         ../../src/deluge/dsp/oscillators/wavefolder.cpp
         ../../src/deluge/dsp/oscillators/hypersaw.cpp
+        ../../src/deluge/dsp/oscillators/supersaw.cpp
         # For filter tests
         ../../src/deluge/dsp/filter/filter.cpp
         ../../src/deluge/dsp/filter/comb.cpp

@@ -97,6 +97,7 @@ public:
 		}
 
 		options.emplace_back(l10n::getView(STRING_FOR_HYPERSAW));
+		options.emplace_back(l10n::getView(STRING_FOR_SUPERSAW));
 		options.emplace_back(l10n::getView(STRING_FOR_SAMPLE));
 
 		if (mayUseDx()) {
@@ -151,6 +152,7 @@ public:
 			case OscType::SAW:
 			case OscType::ANALOG_SAW_2:
 			case OscType::HYPERSAW:
+			case OscType::SUPERSAW:
 				return OLED::sawIcon;
 			case OscType::SAMPLE:
 				return OLED::sampleIcon;

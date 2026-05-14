@@ -88,9 +88,11 @@ bool Source::renderInStereo(Sound* s, SampleHolder* sampleHolder) {
 		return true;
 	}
 
+	// Supersaw places its 7 saws across the stereo field itself, so it needs a stereo render path.
 	return (oscType == OscType::SAMPLE && sampleHolder && sampleHolder->audioFile
 	        && sampleHolder->audioFile->numChannels == 2)
-	       || (oscType == OscType::INPUT_STEREO && (AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn));
+	       || (oscType == OscType::INPUT_STEREO && (AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn))
+	       || oscType == OscType::SUPERSAW;
 }
 
 void Source::detachAllAudioFiles() {

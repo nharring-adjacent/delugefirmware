@@ -774,6 +774,9 @@ char const* oscTypeToString(OscType oscType) {
 	case OscType::HYPERSAW:
 		return "hypersaw";
 
+	case OscType::SUPERSAW:
+		return "supersaw";
+
 	case OscType::WAVEFOLDER:
 		return "wavefolder";
 
@@ -822,6 +825,9 @@ OscType stringToOscType(char const* string) {
 	}
 	else if (!strcmp(string, "hypersaw")) {
 		return OscType::HYPERSAW;
+	}
+	else if (!strcmp(string, "supersaw")) {
+		return OscType::SUPERSAW;
 	}
 	else if (!strcmp(string, "wavefolder")) {
 		return OscType::WAVEFOLDER;

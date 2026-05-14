@@ -116,6 +116,7 @@ PLACE_SDRAM_DATA Language seven_segment{
         {STRING_FOR_DAMPING_SHORT, "DAMP"},
         {STRING_FOR_PHASE_DISTORTION, "PD"},
         {STRING_FOR_HYPERSAW, "HSAW"},
+        {STRING_FOR_SUPERSAW, "SSAW"},
         {STRING_FOR_CZ_SHAPE, "SHPE"},
         {STRING_FOR_CZ_SAW, "SAW"},
         {STRING_FOR_CZ_SQUARE, "SQR"},

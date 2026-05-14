@@ -375,6 +375,7 @@ enum class OscType : uint8_t {
 	WAVEFOLDER,
 	WAVETABLE,
 	HYPERSAW,
+	SUPERSAW,
 	SAMPLE,
 	DX7,
 	INPUT_L,

@@ -16,7 +16,9 @@
  */
 
 #include "hypersaw.h"
+#include "band_limited_saw.h"
 #include "util/fixedpoint.h"
+#include <algorithm>
 #include <initializer_list>
 
 // Forward-declare only the cpuDireness global and the logging hook we actually use. Including
@@ -37,17 +39,18 @@ namespace deluge::dsp {
 
 namespace {
 
-// Detune ratios at full spread, indexed by saw 0..6 (= -3, -2, -1, 0, +1, +2, +3 semitones-fractional).
-// Outermost saws sit at ±~2.5% from the centre pitch. Geometric spacing keeps the comb evenly
-// audible across the stack (vs. linear spacing which clusters the inner pair).
+// Detune ratios at the param's maximum Spread, indexed by saw 0..6 (= -3, -2, -1, 0, +1, +2, +3).
+// The PHASE_WIDTH param tops out near Q31≈0.5, so these are pre-doubled relative to an honest
+// "at full Q31" table: the outermost pair reaches ±~25% when Spread is fully swept. Geometric
+// spacing keeps the comb evenly audible across the stack (vs. linear, which clusters the inner pair).
 constexpr int32_t kDetuneAtFullSpread[7] = {
-    -53687091, // -3 → -2.50%
-    -39007560, // -2 → -1.82%
-    -24884100, // -1 → -1.16%
-    0,         //  0 → 0
-    24884100,  // +1 → +1.16%
-    39007560,  // +2 → +1.82%
-    53687091,  // +3 → +2.50%
+    -1073741820, // -3 → -25.0%
+    -780151200,  // -2 → -18.2%
+    -497682000,  // -1 → -11.6%
+    0,           //  0 → 0
+    497682000,   // +1 → +11.6%
+    780151200,   // +2 → +18.2%
+    1073741820,  // +3 → +25.0%
 };
 
 // Scale a detune ratio by the spread param. Both inputs are Q31; output is Q31.
@@ -59,6 +62,19 @@ constexpr int32_t kDetuneAtFullSpread[7] = {
 [[gnu::always_inline]] inline uint32_t applyDetune(uint32_t phaseIncrement, int32_t detuneQ31) {
 	int32_t delta = (int32_t)(((int64_t)(int32_t)phaseIncrement * detuneQ31) >> 31);
 	return phaseIncrement + (uint32_t)delta;
+}
+
+// Clamp the makeup-boosted mix back into the int32 sample range. Symmetric on purpose: a plain
+// signed_saturate to Q27 followed by <<4 would emit exactly INT32_MIN at the negative extreme,
+// which some downstream code (and the test harness's hasFinite check) treats as pathological.
+[[gnu::always_inline]] inline int32_t satToQ31(int64_t v) {
+	if (v > 2147483647) {
+		return 2147483647;
+	}
+	if (v < -2147483647) {
+		return -2147483647;
+	}
+	return (int32_t)v;
 }
 
 } // namespace
@@ -82,31 +98,44 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 	}
 
 	// Mix weights in Q15: centre gets (1 - mix), sides share mix/6 each.
-	// Saturated at Q15 = 32768 == 1.0 for stability under accumulation.
-	const int32_t mixQ15 = mixAbs >> 16;                  // 0..32767
-	const int32_t centreWeightQ15 = 32768 - mixQ15;       // 0..32768
-	const int32_t sideWeightQ15 = (mixQ15 + 3) / 6;       // each side saw, rounded
-	const int32_t centreWeightDireQ15 = (32768 - mixQ15); // centre, dire path
-	const int32_t sideWeightDireQ15 = (mixQ15 + 1) / 2;   // 2 sides in dire path
+	// mixAbs tops out near 2^30, so >>15 lets mixQ15 reach the full Q15 == 1.0. (It used to be
+	// >>16, capping mixQ15 at half — which pinned the centre saw at ≥50% and left the detuned
+	// stack permanently half-drowned by one plain saw, i.e. a thin supersaw.) At full mix the
+	// centre drops out and the six detuned saws carry the sound; equal-7 blend sits ~85% up.
+	const int32_t mixQ15 = std::min<int32_t>(mixAbs >> 15, 32768); // 0..32768
+	const int32_t centreWeightQ15 = 32768 - mixQ15;                // 0..32768
+	const int32_t sideWeightQ15 = (mixQ15 + 3) / 6;                // each side saw, rounded
+	const int32_t centreWeightDireQ15 = (32768 - mixQ15);          // centre, dire path
+	const int32_t sideWeightDireQ15 = (mixQ15 + 1) / 2;            // 2 sides in dire path
+
+	// Spread-dependent makeup gain. The mix weights sum to unity, which is only the right level
+	// when the saws are phase-locked; once Spread detunes them they sum decorrelated (~1/√7 of the
+	// in-phase amplitude) and the output sags. Ramp a makeup gain from 1.0 at spread=0 (saws still
+	// coherent — leave it alone) up to √7 at full spread (fully decorrelated — restore the level).
+	const int32_t spreadNorm = (int32_t)std::min((uint32_t)spreadAbs << 1, (uint32_t)0x7FFFFFFF);
+	const int32_t makeupQ16 = 65536 + (int32_t)(((int64_t)spreadNorm * 107855) >> 31); // 1.0 → √7
 
 	int32_t amplitudeNow = amplitude;
 
 	if (direMode) {
-		// Active saws: indices 0 (-3), 3 (centre), 6 (+3). Boosted to ~match full-stack RMS.
+		// Active saws: indices 0 (-3), 3 (centre), 6 (+3) — the dire-path weights spread the mix
+		// across just those three. Shares the spread makeup gain with the full path.
 		for (int32_t i = 0; i < numSamples; ++i) {
 			phases[0] += perSawIncrement[0];
 			phases[3] += perSawIncrement[3];
 			phases[6] += perSawIncrement[6];
 
-			// Q28 saw values — sum of 3 stays inside int32, with a final shift to recover scale.
-			int32_t s0 = (int32_t)phases[0] >> 3;
-			int32_t s3 = (int32_t)phases[3] >> 3;
-			int32_t s6 = (int32_t)phases[6] >> 3;
+			// Band-limited Q27 saws for the 3-saw core.
+			int32_t s0 = bandLimitedSawQ27(phases[0], perSawIncrement[0]);
+			int32_t s3 = bandLimitedSawQ27(phases[3], perSawIncrement[3]);
+			int32_t s6 = bandLimitedSawQ27(phases[6], perSawIncrement[6]);
 
-			int32_t mixed = (((s0 * sideWeightDireQ15) >> 15)     //<
-			                 + ((s3 * centreWeightDireQ15) >> 15) //<
-			                 + ((s6 * sideWeightDireQ15) >> 15))
-			                << 3;
+			// Q27 saw × Q15 weight, widened to int64. >>15 back to Q27, apply the spread makeup,
+			// <<4 to Q31, then saturate.
+			int64_t weighted = (((int64_t)s0 * sideWeightDireQ15) + ((int64_t)s3 * centreWeightDireQ15)
+			                    + ((int64_t)s6 * sideWeightDireQ15))
+			                   >> 15;
+			int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
 
 			if (applyAmplitude) {
 				amplitudeNow += amplitudeIncrement;
@@ -132,18 +161,20 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 		phases[5] += perSawIncrement[5];
 		phases[6] += perSawIncrement[6];
 
-		// Shift each saw down to Q27 (>>4) before summing so the sum of 6 sides stays inside int32.
-		// We recover the lost magnitude after weighting via the final << 4.
-		int32_t s0 = (int32_t)phases[0] >> 4;
-		int32_t s1 = (int32_t)phases[1] >> 4;
-		int32_t s2 = (int32_t)phases[2] >> 4;
-		int32_t s3 = (int32_t)phases[3] >> 4;
-		int32_t s4 = (int32_t)phases[4] >> 4;
-		int32_t s5 = (int32_t)phases[5] >> 4;
-		int32_t s6 = (int32_t)phases[6] >> 4;
+		// Band-limited Q27 saws — keeps the sum of 6 sides inside int32, magnitude recovered later.
+		int32_t s0 = bandLimitedSawQ27(phases[0], perSawIncrement[0]);
+		int32_t s1 = bandLimitedSawQ27(phases[1], perSawIncrement[1]);
+		int32_t s2 = bandLimitedSawQ27(phases[2], perSawIncrement[2]);
+		int32_t s3 = bandLimitedSawQ27(phases[3], perSawIncrement[3]);
+		int32_t s4 = bandLimitedSawQ27(phases[4], perSawIncrement[4]);
+		int32_t s5 = bandLimitedSawQ27(phases[5], perSawIncrement[5]);
+		int32_t s6 = bandLimitedSawQ27(phases[6], perSawIncrement[6]);
 
-		int32_t sides = s0 + s1 + s2 + s4 + s5 + s6; // 6 × Q27, max magnitude ~6 × 2^27 = 1.5 × 2^30, safe
-		int32_t mixed = (((s3 * centreWeightQ15) + (sides * sideWeightQ15)) >> 15) << 4;
+		int32_t sides = s0 + s1 + s2 + s4 + s5 + s6; // 6 × Q27, max magnitude ~6 × 2^27 = 1.5 × 2^30
+		// sides/s3 fit in int32, but × a Q15 weight reaches Q42 — widen to int64 before the >>15.
+		// >>15 lands back at Q27, then apply the spread makeup, <<4 to Q31, and saturate.
+		int64_t weighted = (((int64_t)s3 * centreWeightQ15) + ((int64_t)sides * sideWeightQ15)) >> 15;
+		int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
 
 		if (applyAmplitude) {
 			amplitudeNow += amplitudeIncrement;
