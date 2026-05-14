@@ -48,6 +48,7 @@
 #include "storage/wave_table/wave_table.h"
 
 #include "dsp/oscillators/basic_waves.h"
+#include "dsp/oscillators/hypersaw.h"
 #include "dsp/oscillators/oscillator.h"
 #include "util/misc.h"
 #include <cstring>
@@ -716,6 +717,9 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 		justCreated = true;
 		return true;
 	}
+	// Entry marker so a slow filter's effect on overall voice time is visible — the delta from
+	// this marker to the next "Voice::render" (or to the routine end) is total per-voice cost.
+	AudioEngine::logAction("Voice::render");
 	GeneralMemoryAllocator::get().checkStack("Voice::render");
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
@@ -1334,7 +1338,7 @@ cantBeDoingOscSyncForFirstOsc:
 					    phaseIncrements[s], pulseWidth, &unisonParts[u].sources[s].oscPos, false, 0,
 					    doingOscSyncThisOscillator, oscSyncPos[u], phaseIncrements[0], sound.oscRetriggerPhase[s],
 					    sourceWaveIndexIncrements[s], sourceWaveIndexesLastTime[s],
-					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile));
+					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile), sound.sources[s].czShape);
 
 					// Sine and triangle waves come out bigger in fixed-amplitude rendering (for arbitrary reasons), so
 					// we need to compensate
@@ -2391,6 +2395,30 @@ dontUseCache: {}
 
 			// Or regular wave
 		}
+		else if (sound.sources[s].oscType == OscType::HYPERSAW) {
+			// Hypersaw is rendered directly with access to the VUPS's hypersawPhases[7] state, bypassing
+			// renderOsc (which only knows about a single phase accumulator). Spread is taken from the
+			// PHASE_WIDTH param, Mix from the WAVE_INDEX value — both already wired through the standard
+			// mod matrix so envelopes/LFOs reach them for free.
+			int32_t spread = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t mix = sourceWaveIndexesLastTime[s];
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderHypersaw(phaseIncrement, spread, mix, unisonParts[u].sources[s].hypersawPhases, sourceAmplitude,
+			                    amplitudeIncrement, true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
+			}
+		}
 		else [[likely]] {
 			uint32_t oscSyncPosThisUnison;
 			uint32_t oscSyncPhaseIncrementsThisUnison;
@@ -2426,7 +2454,8 @@ dontUseCache: {}
 			    sound.sources[s].oscType, sourceAmplitude, renderBuffer, oscBufferEnd, numSamples, phaseIncrement,
 			    pulseWidth, &unisonParts[u].sources[s].oscPos, true, amplitudeIncrement, doOscSync,
 			    oscSyncPosThisUnison, oscSyncPhaseIncrementsThisUnison, oscRetriggerPhase, waveIndexIncrement,
-			    sourceWaveIndexesLastTime[s], static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile));
+			    sourceWaveIndexesLastTime[s], static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile),
+			    sound.sources[s].czShape);
 
 			if (stereoBuffer) {
 				// TODO: if render buffer was typed we could use addPannedMono()

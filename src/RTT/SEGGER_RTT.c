@@ -282,7 +282,17 @@ static unsigned char _ActiveTerminal;
 			_DoInit();                                                                                                 \
 		}                                                                                                              \
 	} while (0)
-static void _DoInit(void) {
+// Marked noinline so the diagnostic pragma below actually takes effect. When GCC inlined
+// this into SEGGER_RTT_Write, -Wstringop-overflow warnings were emitted at the call site
+// (where the pragma isn't in scope) rather than here, and the suppression was a no-op.
+// Inlining buys nothing — this runs exactly once on first RTT use.
+//
+// The warning itself is spurious: GCC sees the UNCACHED_MIRROR_OFFSET (0x40000000)
+// arithmetic in _SEGGER_RTT_UNCACHED and concludes we're writing far past the 72-byte
+// _SEGGER_RTT object. We're not — that offset lands the pointer in the uncached mirror
+// of the same memory (the RZ/A1L exposes its RAM at two virtual addresses, one cached,
+// one not; we want the uncached view so the J-Link sees writes without cache flushes).
+static __attribute__((noinline)) void _DoInit(void) {
 	SEGGER_RTT_CB* p;
 	//
 	// Initialize control block
@@ -313,15 +323,20 @@ static void _DoInit(void) {
 	// Copy Id string in three steps to make sure "SEGGER RTT" is not found
 	// in initializer memory (usually flash) by J-Link
 	//
-	// GCC gets deeply confused by the UNCACHED_MIRROR_OFFSET trickery
-	// happening inside _SEGGER_RTT_UNCACHED. It's not easy to explain what we're doing
-	// here either, so simply silence the warning for now.
-#pragma GCC push
+	// Note: -Wstringop-overflow is emitted by GCC's middle-end after optimisation, not by
+	// the front-end during parsing, so lexical diagnostic pragmas can't suppress it
+	// (GCC PR53431/PR89071 family). The pragma below is kept for documentation but the
+	// real suppression lives in src/RTT/CMakeLists.txt as -Wno-stringop-overflow on
+	// the RTT target. Don't remove the CMake flag without also fixing the spurious
+	// warnings some other way. The corrected push/pop syntax (vs. the previous bogus
+	// `#pragma GCC push`) is also preserved here in case future GCC versions get this
+	// right.
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstringop-overflow"
 	STRCPY((char*)&p->acID[7], "RTT", 9);
 	STRCPY((char*)&p->acID[0], "SEGGER", 7);
-#pragma GCC pop
 	p->acID[6] = ' ';
+#pragma GCC diagnostic pop
 }
 
 /*********************************************************************

@@ -1449,19 +1449,31 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 }
 
 void ModControllableAudio::switchHPFMode() {
-	// this works fine, the offset to the first hpf doesn't matter with the modulus
-	hpfMode = static_cast<FilterMode>((util::to_underlying(hpfMode) + 1) % kNumHPFModes + kFirstHPFMode);
+	// Walk the explicit HPF mode list — old `(enum + 1) % kNumHPFModes + kFirstHPFMode` only
+	// worked while HPF modes were contiguous in the FilterMode enum, which is no longer true.
+	for (int32_t i = 0; i < kNumHPFModes; ++i) {
+		if (kHpfModes[i] == hpfMode) {
+			hpfMode = kHpfModes[(i + 1) % kNumHPFModes];
+			return;
+		}
+	}
+	hpfMode = kHpfModes[0];
 }
 
 // for future use with FM
 void ModControllableAudio::switchHPFModeWithOff() {
-	switch (hpfMode) {
-	case FilterMode::OFF:
-		hpfMode = firstHPFMode;
-		break;
-	default:
-		hpfMode = static_cast<FilterMode>((util::to_underlying(hpfMode) + 1));
+	if (hpfMode == FilterMode::OFF) {
+		hpfMode = kHpfModes[0];
+		return;
 	}
+	for (int32_t i = 0; i < kNumHPFModes; ++i) {
+		if (kHpfModes[i] == hpfMode) {
+			// Cycle through real modes, then OFF, then back to the first.
+			hpfMode = (i + 1 < kNumHPFModes) ? kHpfModes[i + 1] : FilterMode::OFF;
+			return;
+		}
+	}
+	hpfMode = kHpfModes[0];
 }
 
 char const* ModControllableAudio::getHPFModeDisplayName() {
@@ -1473,6 +1485,10 @@ char const* ModControllableAudio::getHPFModeDisplayName() {
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:
 		return l10n::get(STRING_FOR_SVF_NOTCH);
+	case FilterMode::FORMANT:
+		return l10n::get(STRING_FOR_FORMANT);
+	case FilterMode::PHASER:
+		return l10n::get(STRING_FOR_PHASER);
 	default:
 		return l10n::get(STRING_FOR_NONE);
 	}

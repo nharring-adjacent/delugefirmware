@@ -371,7 +371,10 @@ enum class OscType : uint8_t {
 	ANALOG_SQUARE,
 	SAW,
 	ANALOG_SAW_2,
+	PHASE_DISTORTION,
+	WAVEFOLDER,
 	WAVETABLE,
+	HYPERSAW,
 	SAMPLE,
 	DX7,
 	INPUT_L,
@@ -382,6 +385,18 @@ enum class OscType : uint8_t {
 constexpr OscType kLastRingmoddableOscType = OscType::WAVETABLE;
 constexpr int32_t kNumOscTypesRingModdable = util::to_underlying(kLastRingmoddableOscType) + 1;
 constexpr int32_t kNumOscTypes = util::to_underlying(OscType::INPUT_STEREO) + 1;
+
+// Casio CZ-style phase-distortion shape selector. Stored per Source when oscType == PHASE_DISTORTION.
+enum class CzShape : uint8_t {
+	SAW,
+	SQUARE,
+	PULSE,
+	SINE_PULSE,
+	RESO_SAW,
+	RESO_TRI,
+	RESO_TRAP,
+};
+constexpr int32_t kNumCzShapes = util::to_underlying(CzShape::RESO_TRAP) + 1;
 
 /** Integer index into Sound::lfoConfig[].
  *

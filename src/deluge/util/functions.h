@@ -145,6 +145,9 @@ void getInstrumentPresetFilename(char const* filePrefix, int16_t presetNumber, i
 char const* oscTypeToString(OscType osctype);
 OscType stringToOscType(char const* string);
 
+char const* czShapeToString(CzShape shape);
+CzShape stringToCzShape(char const* string);
+
 char const* lfoTypeToString(LFOType oscType);
 LFOType stringToLFOType(char const* string);
 

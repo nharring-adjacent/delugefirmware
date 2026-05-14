@@ -172,6 +172,7 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 }
 
 [[gnu::hot]] void LpLadderFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
+	AudioEngine::logAction("Filter:LpLadder-mono");
 
 	// Half ladder
 	if (lpfMode == FilterMode::TRANSISTOR_12DB) {
@@ -240,6 +241,7 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 	}
 }
 [[gnu::hot]] void LpLadderFilter::doFilterStereo(q31_t* startSample, q31_t* endSample) {
+	AudioEngine::logAction("Filter:LpLadder-stereo");
 
 	// Half ladder
 	if (lpfMode == FilterMode::TRANSISTOR_12DB) {

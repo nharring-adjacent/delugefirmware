@@ -16,10 +16,13 @@
  */
 #include "oscillator.h"
 #include "basic_waves.h"
+#include "hypersaw.h"
+#include "phase_distortion.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/render_wave.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/fixedpoint.h"
+#include "wavefolder.h"
 
 namespace deluge::dsp {
 PLACE_INTERNAL_FRUNK int32_t oscSyncRenderingBuffer[SSI_TX_BUFFER_NUM_SAMPLES + 4]
@@ -29,12 +32,32 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
                       uint32_t phaseIncrement, uint32_t pulseWidth, uint32_t* startPhase, bool applyAmplitude,
                       int32_t amplitudeIncrement, bool doOscSync, uint32_t resetterPhase,
                       uint32_t resetterPhaseIncrement, uint32_t retriggerPhase, int32_t waveIndexIncrement,
-                      int sourceWaveIndexLastTime, WaveTable* waveTable) {
+                      int sourceWaveIndexLastTime, WaveTable* waveTable, CzShape czShape) {
 
 	// We save a decent bit of processing power by grabbing a local copy of the phase to work with, and just
 	// incrementing the startPhase once
 	uint32_t phase = *startPhase;
 	*startPhase += phaseIncrement * numSamples;
+
+	// Character oscillators bypass the entire legacy pulseWidth → osc-sync rewrite path below. They
+	// reinterpret pulseWidth as DCW/Fold and sourceWaveIndex as DC-offset, and they don't support
+	// hard osc-sync (which would conflict semantically). HYPERSAW shouldn't normally arrive here —
+	// the main voice render path dispatches it directly — but if it does (e.g. via the ringmod path),
+	// we silently no-op since hypersaw is not ringmoddable.
+	if (type == OscType::PHASE_DISTORTION) [[unlikely]] {
+		dsp::renderPhaseDistortion(czShape, phase, phaseIncrement, (int32_t)pulseWidth, amplitude, amplitudeIncrement,
+		                           applyAmplitude, bufferStart, numSamples);
+		return;
+	}
+	if (type == OscType::WAVEFOLDER) [[unlikely]] {
+		dsp::renderWavefolder(phase, phaseIncrement, (int32_t)pulseWidth, sourceWaveIndexLastTime, amplitude,
+		                      amplitudeIncrement, applyAmplitude, bufferStart, numSamples);
+		return;
+	}
+	if (type == OscType::HYPERSAW) [[unlikely]] {
+		AudioEngine::logAction("Osc:Hypersaw-noop-via-renderOsc");
+		return;
+	}
 
 	bool doPulseWave = false;
 
@@ -145,12 +168,14 @@ doOscSyncSetup:
 
 skipPastOscSyncStuff:
 	if (type == OscType::SINE) [[unlikely]] {
+		AudioEngine::logAction("Osc:Sine");
 		table = sineWaveSmall;
 		tableSizeMagnitude = 8;
 		goto callRenderWave;
 	}
 
 	else if (type == OscType::WAVETABLE) {
+		AudioEngine::logAction("Osc:Wavetable");
 
 		int32_t waveIndex = sourceWaveIndexLastTime + 1073741824;
 
@@ -174,6 +199,7 @@ skipPastOscSyncStuff:
 	else if (type == OscType::TRIANGLE) {
 
 		if (phaseIncrement < 69273666 || AudioEngine::cpuDireness >= 7) {
+			AudioEngine::logAction("Osc:Tri-Crude");
 			if (doOscSync) {
 
 				int32_t amplitudeNow = amplitude << 1;
@@ -231,6 +257,7 @@ skipPastOscSyncStuff:
 		}
 
 		else {
+			AudioEngine::logAction("Osc:Tri-AA");
 
 			// Size 7
 			if (phaseIncrement <= 429496729) {
@@ -271,6 +298,7 @@ skipPastOscSyncStuff:
 doSaw:
 			// If frequency low enough, we just use a crude calculation for the wave without anti-aliasing
 			if (tableNumber < AudioEngine::cpuDireness + 6) {
+				AudioEngine::logAction("Osc:Saw-Crude");
 
 				if (!doOscSync) {
 					if (applyAmplitude) {
@@ -321,6 +349,7 @@ doSaw:
 			}
 
 			else {
+				AudioEngine::logAction("Osc:Saw-AA");
 				table = dsp::sawTables[tableNumber];
 			}
 		}
@@ -328,6 +357,7 @@ doSaw:
 		else if (type == OscType::SQUARE) {
 			// If frequency low enough, we just use a crude calculation for the wave without anti-aliasing
 			if (tableNumber < AudioEngine::cpuDireness + 6) {
+				AudioEngine::logAction("Osc:Sqr-Crude");
 
 				int32_t amplitudeNow = amplitude;
 				uint32_t phaseNow = phase;
@@ -411,10 +441,12 @@ doSaw:
 			}
 
 			else {
+				AudioEngine::logAction("Osc:Sqr-AA");
 				table = dsp::squareTables[tableNumber];
 
 				// If pulse wave, we have our own special routines here
 				if (doPulseWave) {
+					AudioEngine::logAction("Osc:Sqr-Pulse-AA");
 
 					amplitude <<= 1;
 					amplitudeIncrement <<= 1;
@@ -457,11 +489,13 @@ doSaw:
 		}
 
 		else if (type == OscType::ANALOG_SAW_2) {
+			AudioEngine::logAction("Osc:AnalogSaw-AA");
 			table = dsp::analogSawTables[tableNumber];
 		}
 
 		else if (type == OscType::ANALOG_SQUARE) {
 doAnalogSquare:
+			AudioEngine::logAction("Osc:AnalogSqr-AA");
 			// This sounds different enough to the digital square that we can never just swap back to that to save CPU
 			table = dsp::analogSquareTables[tableNumber];
 		}

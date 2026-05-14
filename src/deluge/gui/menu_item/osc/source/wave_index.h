@@ -30,8 +30,14 @@ public:
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) override {
 		const auto sound = static_cast<Sound*>(modControllable);
 		auto& source = sound->sources[source_id_];
-		return sound->getSynthMode() != SynthMode::FM && source.oscType == OscType::WAVETABLE
-		       && source.hasAtLeastOneAudioFileLoaded();
+		if (sound->getSynthMode() == SynthMode::FM) {
+			return false;
+		}
+		// Wavetable position, hypersaw mix and wavefolder DC offset all share this slot.
+		if (source.oscType == OscType::HYPERSAW || source.oscType == OscType::WAVEFOLDER) {
+			return true;
+		}
+		return source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded();
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return SLIDER; }

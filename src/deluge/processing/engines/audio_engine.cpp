@@ -1218,7 +1218,10 @@ void dumpAudioLog() {
 	uint16_t currentTime = *TCNT[TIMER_SYSTEM_FAST];
 	uint16_t timePassedA = (uint16_t)currentTime - lastRoutineTime;
 	uint32_t timePassedUSA = fastTimerCountToUS(timePassedA);
-	if (timePassedUSA > (2500)) {
+	// Threshold for emitting a dump. The deadline-miss threshold is 2500us — restore that before
+	// shipping. 500us is for active investigation: it captures routines under normal load without
+	// drowning the sysex link (most idle routines finish under ~200us and stay silent).
+	if (timePassedUSA > (500)) {
 
 		D_PRINTLN("Audio log dump");
 		for (int32_t i = 0; i < numAudioLogItems; i++) {

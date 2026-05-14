@@ -63,7 +63,12 @@ public:
 		using enum l10n::String;
 		bool shortOpt = optType == OptType::SHORT;
 		if (info.getSlot() == FilterSlot::HPF) {
+			// Must stay in the same order as kHpfModes in filter_config.h — index↔FilterMode
+			// mapping in info.h relies on that. Comb is intentionally omitted (would double
+			// per-voice filter RAM via its 512-sample delay buffer in the HighPass union).
 			return {
+			    l10n::getView(shortOpt ? STRING_FOR_FORMANT_SHORT : STRING_FOR_FORMANT),
+			    l10n::getView(shortOpt ? STRING_FOR_PHASER_SHORT : STRING_FOR_PHASER),
 			    l10n::getView(shortOpt ? STRING_FOR_SVF_BAND_SHORT : STRING_FOR_SVF_BAND),
 			    l10n::getView(shortOpt ? STRING_FOR_SVF_NOTCH_SHORT : STRING_FOR_SVF_NOTCH),
 			    l10n::getView(shortOpt ? STRING_FOR_12DB_LADDER_SHORT : STRING_FOR_HPLADDER),
@@ -74,6 +79,9 @@ public:
 		    l10n::getView(shortOpt ? STRING_FOR_12DB_LADDER_SHORT : STRING_FOR_12DB_LADDER),
 		    l10n::getView(shortOpt ? STRING_FOR_24DB_LADDER_SHORT : STRING_FOR_24DB_LADDER),
 		    l10n::getView(STRING_FOR_DRIVE),
+		    l10n::getView(shortOpt ? STRING_FOR_FORMANT_SHORT : STRING_FOR_FORMANT),
+		    l10n::getView(shortOpt ? STRING_FOR_COMB_SHORT : STRING_FOR_COMB),
+		    l10n::getView(shortOpt ? STRING_FOR_PHASER_SHORT : STRING_FOR_PHASER),
 		    l10n::getView(shortOpt ? STRING_FOR_SVF_BAND_SHORT : STRING_FOR_SVF_BAND),
 		    l10n::getView(shortOpt ? STRING_FOR_SVF_NOTCH_SHORT : STRING_FOR_SVF_NOTCH),
 		    l10n::getView(STRING_FOR_OFF),

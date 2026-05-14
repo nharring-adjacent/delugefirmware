@@ -18,8 +18,11 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/filter/comb.h"
+#include "dsp/filter/formant.h"
 #include "dsp/filter/hpladder.h"
 #include "dsp/filter/lpladder.h"
+#include "dsp/filter/phaser.h"
 #include "dsp/filter/svf.h"
 #include "model/mod_controllable/filters/filter_config.h"
 #include "util/fixedpoint.h"
@@ -32,12 +35,23 @@ namespace deluge::dsp::filter {
 union LowPass {
 	LpLadderFilter ladder;
 	SVFilter svf;
+	FormantFilter formant;
+	CombFilter comb;
+	PhaserFilter phaser;
 	LowPass() {}
 };
 
 union HighPass {
 	HpLadderFilter ladder;
 	SVFilter svf;
+	// Formant + Phaser are also accepted in the HPF slot (kHpfModes in filter_config.h).
+	// Their state is small (~tens of bytes each), so adding them to the union doesn't grow
+	// HighPass's footprint meaningfully — it stays dominated by the largest of these,
+	// which is still HpLadderFilter / SVFilter, not the new entries. Comb is deliberately
+	// NOT included: its 4 KB delay buffer would double the per-voice filter RAM, and
+	// HIGH_TO_LOW routing with a Comb LPF already gives the equivalent signal chain.
+	FormantFilter formant;
+	PhaserFilter phaser;
 	HighPass() {}
 };
 

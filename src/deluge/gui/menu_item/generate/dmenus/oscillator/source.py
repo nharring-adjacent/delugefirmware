@@ -66,6 +66,15 @@ for i in range(2):
             available_when="Voice is in subtractive or ring-mod mode and oscillator is not in a sample or input monitoring mode",
         ),
         Menu(
+            "osc::source::CzShapeSelection",
+            f"source{i}CzShapeMenu",
+            ["{name}", "{title}", f"{i}"],
+            None,
+            name="STRING_FOR_CZ_SHAPE",
+            title="STRING_FOR_CZ_SHAPE",
+            available_when="Oscillator type must be PHASE_DISTORTION",
+        ),
+        Menu(
             "osc::source::Feedback",
             f"source{i}FeedbackMenu",
             ["{name}", "{title}", "params::LOCAL_CARRIER_0_FEEDBACK", f"{i}"],

@@ -768,6 +768,15 @@ char const* oscTypeToString(OscType oscType) {
 	case OscType::DX7:
 		return "dx7";
 
+	case OscType::PHASE_DISTORTION:
+		return "phaseDistortion";
+
+	case OscType::HYPERSAW:
+		return "hypersaw";
+
+	case OscType::WAVEFOLDER:
+		return "wavefolder";
+
 	default:
 		__builtin_unreachable();
 	}
@@ -808,9 +817,64 @@ OscType stringToOscType(char const* string) {
 	else if (!strcmp(string, "dx7")) {
 		return OscType::DX7;
 	}
+	else if (!strcmp(string, "phaseDistortion")) {
+		return OscType::PHASE_DISTORTION;
+	}
+	else if (!strcmp(string, "hypersaw")) {
+		return OscType::HYPERSAW;
+	}
+	else if (!strcmp(string, "wavefolder")) {
+		return OscType::WAVEFOLDER;
+	}
 	else {
 		return OscType::TRIANGLE;
 	}
+}
+
+char const* czShapeToString(CzShape shape) {
+	switch (shape) {
+	case CzShape::SAW:
+		return "saw";
+	case CzShape::SQUARE:
+		return "square";
+	case CzShape::PULSE:
+		return "pulse";
+	case CzShape::SINE_PULSE:
+		return "sinePulse";
+	case CzShape::RESO_SAW:
+		return "resoSaw";
+	case CzShape::RESO_TRI:
+		return "resoTri";
+	case CzShape::RESO_TRAP:
+		return "resoTrap";
+	default:
+		__builtin_unreachable();
+	}
+}
+
+CzShape stringToCzShape(char const* string) {
+	if (!strcmp(string, "saw")) {
+		return CzShape::SAW;
+	}
+	if (!strcmp(string, "square")) {
+		return CzShape::SQUARE;
+	}
+	if (!strcmp(string, "pulse")) {
+		return CzShape::PULSE;
+	}
+	if (!strcmp(string, "sinePulse")) {
+		return CzShape::SINE_PULSE;
+	}
+	if (!strcmp(string, "resoSaw")) {
+		return CzShape::RESO_SAW;
+	}
+	if (!strcmp(string, "resoTri")) {
+		return CzShape::RESO_TRI;
+	}
+	if (!strcmp(string, "resoTrap")) {
+		return CzShape::RESO_TRAP;
+	}
+	return CzShape::SAW;
 }
 
 char const* lfoTypeToString(LFOType oscType) {

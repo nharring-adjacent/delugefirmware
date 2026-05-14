@@ -448,6 +448,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				sources[0].oscType = stringToOscType(reader.readTagOrAttributeValue());
 				reader.exitTag("type");
 			}
+			else if (!strcmp(tagName, "czShape")) {
+				sources[0].czShape = stringToCzShape(reader.readTagOrAttributeValue());
+				reader.exitTag("czShape");
+			}
 			else if (!strcmp(tagName, "volume")) {
 				ENSURE_PARAM_MANAGER_EXISTS
 				patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_OSC_A_VOLUME,
@@ -482,6 +486,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			if (!strcmp(tagName, "type")) {
 				sources[1].oscType = stringToOscType(reader.readTagOrAttributeValue());
 				reader.exitTag("type");
+			}
+			else if (!strcmp(tagName, "czShape")) {
+				sources[1].czShape = stringToCzShape(reader.readTagOrAttributeValue());
+				reader.exitTag("czShape");
 			}
 			else if (!strcmp(tagName, "volume")) {
 				ENSURE_PARAM_MANAGER_EXISTS
@@ -3585,6 +3593,9 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 
 	if (synthMode != SynthMode::FM) {
 		writer.writeAttribute("type", oscTypeToString(source->oscType));
+		if (source->oscType == OscType::PHASE_DISTORTION) {
+			writer.writeAttribute("czShape", czShapeToString(source->czShape));
+		}
 	}
 
 	// If (multi)sample...

@@ -78,6 +78,13 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	else {
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = getOscInitialPhaseForZero(source->oscType) + oscRetriggerPhase;
+			if (source->oscType == OscType::HYPERSAW) {
+				// All 7 detuned saws share the retrigger phase so the attack lines up
+				// in a single hard transient — the hypersaw "click."
+				for (int32_t i = 0; i < 7; ++i) {
+					hypersawPhases[i] = oscPos;
+				}
+			}
 		}
 	}
 

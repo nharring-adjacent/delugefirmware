@@ -131,9 +131,16 @@ class Reverb;
  */
 
 /// For advanced debugging printouts.
-#define DO_AUDIO_LOG 0
+/// Set to 1 to enable per-stage timing capture via AudioEngine::logAction(...) calls scattered
+/// through the DSP path. Dump threshold lives in audio_engine.cpp's dumpAudioLog() — currently
+/// lowered to 500us so dumps fire under normal load, not just deadline misses. Set back to 0
+/// (and restore the 2500us threshold) before shipping.
+#define DO_AUDIO_LOG 1
 
 namespace AudioEngine {
+// When DO_AUDIO_LOG=0 (the default) `logAudioAction` has an empty body; with LTO enabled for
+// release/relwithdebinfo, the call gets inlined away. For Debug builds you'd pay the call
+// overhead, but Debug doesn't run with audio-perf scrutiny anyway.
 #define logAction(string) logAudioAction(string, __FILE__, __LINE__)
 
 using VoicePool = deluge::memory::ObjectPool<Voice, deluge::memory::fast_allocator>;

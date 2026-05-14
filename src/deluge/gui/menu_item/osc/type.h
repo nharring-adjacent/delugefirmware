@@ -81,19 +81,22 @@ public:
 		(void)optType;
 		using enum l10n::String;
 		deluge::vector options = {
-		    l10n::getView(STRING_FOR_SINE),          //<
-		    l10n::getView(STRING_FOR_TRIANGLE),      //<
-		    l10n::getView(STRING_FOR_SQUARE),        //<
-		    l10n::getView(STRING_FOR_ANALOG_SQUARE), //<
-		    l10n::getView(STRING_FOR_SAW),           //<
-		    l10n::getView(STRING_FOR_ANALOG_SAW),    //<
-		    l10n::getView(STRING_FOR_WAVETABLE),     //<
+		    l10n::getView(STRING_FOR_SINE),             //<
+		    l10n::getView(STRING_FOR_TRIANGLE),         //<
+		    l10n::getView(STRING_FOR_SQUARE),           //<
+		    l10n::getView(STRING_FOR_ANALOG_SQUARE),    //<
+		    l10n::getView(STRING_FOR_SAW),              //<
+		    l10n::getView(STRING_FOR_ANALOG_SAW),       //<
+		    l10n::getView(STRING_FOR_PHASE_DISTORTION), //<
+		    l10n::getView(STRING_FOR_WAVEFOLDER),       //<
+		    l10n::getView(STRING_FOR_WAVETABLE),        //<
 		};
 
 		if (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD) {
 			return options;
 		}
 
+		options.emplace_back(l10n::getView(STRING_FOR_HYPERSAW));
 		options.emplace_back(l10n::getView(STRING_FOR_SAMPLE));
 
 		if (mayUseDx()) {
@@ -147,6 +150,7 @@ public:
 				return OLED::squareIcon;
 			case OscType::SAW:
 			case OscType::ANALOG_SAW_2:
+			case OscType::HYPERSAW:
 				return OLED::sawIcon;
 			case OscType::SAMPLE:
 				return OLED::sampleIcon;
@@ -156,6 +160,9 @@ public:
 				return AudioEngine::lineInPluggedIn ? OLED::inputIcon : OLED::micIcon;
 			case OscType::WAVETABLE:
 				return OLED::wavetableIcon;
+			case OscType::PHASE_DISTORTION:
+			case OscType::WAVEFOLDER:
+				return OLED::sineIcon;
 			default:
 				return OLED::sineIcon;
 			}

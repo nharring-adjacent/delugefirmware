@@ -48,6 +48,9 @@ public:
 	bool dxPatchChanged = false;
 	SampleRepeatMode repeatMode;
 
+	// Only meaningful when oscType == OscType::PHASE_DISTORTION. Persisted via the "czShape" XML attribute.
+	CzShape czShape = CzShape::SAW;
+
 	int8_t timeStretchAmount;
 
 	int16_t defaultRangeI; // -1 means none yet

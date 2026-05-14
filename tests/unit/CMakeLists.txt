@@ -61,6 +61,15 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/gui/ui/keyboard/chords.cpp
         # For clock output scheduler tests
         ../../src/deluge/playback/clock_output_scheduler.cpp
+        # For oscillator tests
+        ../../src/deluge/dsp/oscillators/phase_distortion.cpp
+        ../../src/deluge/dsp/oscillators/wavefolder.cpp
+        ../../src/deluge/dsp/oscillators/hypersaw.cpp
+        # For filter tests
+        ../../src/deluge/dsp/filter/filter.cpp
+        ../../src/deluge/dsp/filter/comb.cpp
+        ../../src/deluge/dsp/filter/formant.cpp
+        ../../src/deluge/dsp/filter/phaser.cpp
 )
 
 add_executable(UnitTests
@@ -75,6 +84,8 @@ add_executable(UnitTests
         chord_tests.cpp
         time_tests.cpp
         clock_output_scheduler_tests.cpp
+        oscillator_tests.cpp
+        filter_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
