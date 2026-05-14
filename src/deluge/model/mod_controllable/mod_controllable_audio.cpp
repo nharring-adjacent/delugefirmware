@@ -1443,6 +1443,12 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:
 		return l10n::get(STRING_FOR_SVF_NOTCH);
+	case FilterMode::FORMANT:
+		return l10n::get(STRING_FOR_FORMANT);
+	case FilterMode::COMB:
+		return l10n::get(STRING_FOR_COMB);
+	case FilterMode::PHASER:
+		return l10n::get(STRING_FOR_PHASER);
 	default:
 		return l10n::get(STRING_FOR_NONE);
 	}
