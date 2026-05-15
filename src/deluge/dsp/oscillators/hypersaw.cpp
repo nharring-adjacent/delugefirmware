@@ -21,6 +21,10 @@
 #include <algorithm>
 #include <initializer_list>
 
+#ifdef __ARM_NEON
+#include <arm_neon.h>
+#endif
+
 // Forward-declare only the cpuDireness global and the logging hook we actually use. Including
 // the full audio_engine.h header would drag in Song / Output / scheduler_api / FatFs etc.,
 // which makes unit-testing the oscillator in isolation much harder. The mock provides
@@ -152,6 +156,55 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 		return;
 	}
 
+#ifdef __ARM_NEON
+	// Vectorised saw-stack: process saws 0–3 in one 4-wide pass and saws 3–6 in a second,
+	// overlapping at index 3. Computing s3 twice (once in each pass) is cheaper than the lane
+	// shuffles that would be needed to pack {0..6, dontcare} into two non-overlapping vectors,
+	// and it keeps the per-voice sawStackPhases[7] layout intact (so supersaw's scalar path
+	// shares the same state with no migration).
+	uint32x4_t phLo = vld1q_u32(phases);                     // [ph0, ph1, ph2, ph3]
+	uint32x4_t phHi = vld1q_u32(phases + 3);                 // [ph3, ph4, ph5, ph6]
+	const uint32x4_t incLo = vld1q_u32(perSawIncrement);     // [inc0..inc3]
+	const uint32x4_t incHi = vld1q_u32(perSawIncrement + 3); // [inc3..inc6]
+
+	for (int32_t i = 0; i < numSamples; ++i) {
+		phLo = vaddq_u32(phLo, incLo);
+		phHi = vaddq_u32(phHi, incHi);
+
+		const int32x4_t sLo = bandLimitedSawQ27x4(phLo, incLo); // [s0, s1, s2, s3]
+		const int32x4_t sHi = bandLimitedSawQ27x4(phHi, incHi); // [s3, s4, s5, s6]
+
+		// Pull lanes out for the mix. vget*_lane is a NEON→ARM transfer (~3 cycles each on A9);
+		// 7 transfers per sample is well under the 70+ scalar-saw ops we just replaced. Keeping
+		// the mix in scalar int avoids the awkward int32×int32→int64 cross-lane math NEON wants
+		// for a Q15-weighted sum (no widening 4×4 multiply on ARMv7-A).
+		const int32_t s0 = vgetq_lane_s32(sLo, 0);
+		const int32_t s1 = vgetq_lane_s32(sLo, 1);
+		const int32_t s2 = vgetq_lane_s32(sLo, 2);
+		const int32_t s3 = vgetq_lane_s32(sLo, 3); // same as vgetq_lane_s32(sHi, 0)
+		const int32_t s4 = vgetq_lane_s32(sHi, 1);
+		const int32_t s5 = vgetq_lane_s32(sHi, 2);
+		const int32_t s6 = vgetq_lane_s32(sHi, 3);
+
+		const int32_t sides = s0 + s1 + s2 + s4 + s5 + s6;
+		const int64_t weighted = (((int64_t)s3 * centreWeightQ15) + ((int64_t)sides * sideWeightQ15)) >> 15;
+		const int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
+
+		if (applyAmplitude) {
+			amplitudeNow += amplitudeIncrement;
+			bufferStart[i] = multiply_accumulate_32x32_rshift32_rounded(bufferStart[i], mixed, amplitudeNow);
+		}
+		else {
+			bufferStart[i] = mixed;
+		}
+	}
+
+	// Write the (now-advanced) phases back. phases[3] is touched by both stores but with the same
+	// value (sLo lane 3 == sHi lane 0 by construction), so the redundancy is harmless.
+	vst1q_u32(phases, phLo);
+	vst1q_u32(phases + 3, phHi);
+}
+#else
 	for (int32_t i = 0; i < numSamples; ++i) {
 		phases[0] += perSawIncrement[0];
 		phases[1] += perSawIncrement[1];
@@ -185,5 +238,6 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 		}
 	}
 }
+#endif // __ARM_NEON
 
 } // namespace deluge::dsp

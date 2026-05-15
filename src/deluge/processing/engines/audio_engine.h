@@ -132,10 +132,10 @@ class Reverb;
 
 /// For advanced debugging printouts.
 /// Set to 1 to enable per-stage timing capture via AudioEngine::logAction(...) calls scattered
-/// through the DSP path. Dump threshold lives in audio_engine.cpp's dumpAudioLog() — currently
-/// lowered to 500us so dumps fire under normal load, not just deadline misses. Set back to 0
-/// (and restore the 2500us threshold) before shipping.
-#define DO_AUDIO_LOG 1
+/// through the DSP path. Dump threshold lives in audio_engine.cpp's dumpAudioLog() — the
+/// deadline-miss threshold is 2500us; lower it (e.g. to 500us) temporarily to capture routines
+/// under normal load when actively investigating perf, then restore both before shipping.
+#define DO_AUDIO_LOG 0
 
 namespace AudioEngine {
 // When DO_AUDIO_LOG=0 (the default) `logAudioAction` has an empty body; with LTO enabled for

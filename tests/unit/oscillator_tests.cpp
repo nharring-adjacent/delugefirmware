@@ -147,6 +147,77 @@ TEST(OscillatorTests, PhaseDistortionDcwSweepsTimbre) {
 	CHECK(low.sumSquares() != high.sumSquares());
 }
 
+namespace {
+// A high pitch where the PolyBLAMP/PolyBLEP correction is most audibly distinct from the naive
+// rendering: ~5kHz at 44.1kHz. One master cycle is ~9 samples, so the discontinuity samples are
+// a substantial fraction of the buffer.
+constexpr uint32_t phaseIncrementForC8 = (uint32_t)((4186.01 * 4294967296.0) / 44100.0);
+
+// Render a block then locate the largest sample-to-sample value step. If the PolyBLAMP correction
+// is active and effective, this peak step should shrink relative to the naive renderer.
+int64_t maxAdjacentStep(int32_t const* data, int32_t count) {
+	int64_t maxStep = 0;
+	for (int32_t i = 1; i < count; ++i) {
+		int64_t d = (int64_t)data[i] - (int64_t)data[i - 1];
+		if (d < 0) {
+			d = -d;
+		}
+		if (d > maxStep) {
+			maxStep = d;
+		}
+	}
+	return maxStep;
+}
+} // namespace
+
+TEST(OscillatorTests, PhaseDistortionCorrectionPreservesCleanCase) {
+	// At dcw=0 the warp collapses to the identity (k1=k2=2) and every shape's correction
+	// coefficients evaluate to zero — output must be exactly a pure-sine cycle for the
+	// non-reso shapes that use the warp. Regression guard: a non-zero slopeStep with k1==k2
+	// would re-introduce noise into the clean case.
+	Buffer buf;
+	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForA4, 0, INT32_MAX, 0, false, buf.ptr(),
+	                                   kSamples);
+	CHECK(buf.hasFinite());
+	// Pure sine: adjacent-sample step is bounded by 2π·phaseIncrement/2^32 · Q31 ≈ 6.28e8 at A4.
+	int64_t step = maxAdjacentStep(buf.data.data(), kSamples);
+	CHECK(step < (int64_t)1e9);
+}
+
+TEST(OscillatorTests, PhaseDistortionCorrectionTamesModerateAliasing) {
+	// At moderate pitch + moderate DCW, the master-wrap slope kink in CZ-Saw is the dominant
+	// aliasing source AND the linear-slope model PolyBLAMP assumes is a good fit (post-wrap
+	// segment 1 is still wider than one sample). The corrected peak adjacent-sample step
+	// should stay well under a full Q31 swing — comparing against the uncorrected reference
+	// would need a separate render path, but checking an absolute ceiling catches the case
+	// where the correction is *adding* aliasing rather than cancelling it (a sign error).
+	Buffer buf;
+	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForA4 * 4, 0x40000000, INT32_MAX, 0, false,
+	                                   buf.ptr(), kSamples);
+	CHECK(buf.hasFinite());
+	int64_t step = maxAdjacentStep(buf.data.data(), kSamples);
+	// 90% of Q31 — comfortable headroom over the analytical naive worst case (~1.0e9 for these
+	// settings) while still flagging a residual whose sign error doubles the step. Regression
+	// guard for both the slope-step PolyBLAMP and the higher-precision k1Hi/k2Hi warp that
+	// keeps the master-wrap value step from re-introducing a multi-hundred-million step on its own.
+	CHECK(step < (int64_t)1932735282 /* 0.9 * 0x7FFFFFFF */);
+}
+
+TEST(OscillatorTests, PhaseDistortionCorrectionStaysBoundedAtExtremeSettings) {
+	// Regression guard: at very high pitch + heavy DCW the warp tries to traverse most of a
+	// sine cycle in a single sample, the slope-step model overshoots, and an uncapped residual
+	// would blow past Q31. The slope cap + saturating add must keep the output in-range.
+	Buffer buf;
+	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForC8, 0x70000000, INT32_MAX, 0, false, buf.ptr(),
+	                                   kSamples);
+	CHECK(buf.hasFinite());
+	// Output is symmetric saturated to ±(Q31_MAX); the buffer must not contain INT32_MIN.
+	for (int32_t i = 0; i < kSamples; ++i) {
+		CHECK(buf.data[i] >= -2147483647);
+		CHECK(buf.data[i] <= 2147483647);
+	}
+}
+
 TEST(OscillatorTests, HypersawProducesAudio) {
 	std::array<uint32_t, 7> phases{};
 	Buffer buf;

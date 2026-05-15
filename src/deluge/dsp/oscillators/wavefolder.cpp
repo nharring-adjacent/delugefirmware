@@ -18,7 +18,7 @@
 #include "wavefolder.h"
 #include "util/fixedpoint.h"
 #include "util/waves.h"
-#include <cmath>
+#include <cstdint>
 
 // Forward-declare the audio logging hook without pulling in audio_engine.h (which would
 // drag in FatFs / Sound / scheduler transitively, making unit-test isolation harder).
@@ -49,24 +49,34 @@ namespace {
 // Triangular fold: takes a signed value (well outside [-1, +1] once the fold gain is applied —
 // up to ~5x Q31, which is why the argument is int64) and folds it back into [-1, +1] via a
 // period-4 triangle wave. Edge-case-safe across the whole input range.
-// Implemented in float — ~5 float ops per sample, acceptable for an explicitly "character" osc.
+//
+// Integer implementation, period = 4 · 2^31 = 2^33. The previous float version called std::fmod
+// per sample, which on ARM (Cortex-A/M) is microcoded — tens of cycles, can't vectorize, and
+// stalls the FP pipeline. The integer modulo via two's-complement bit-mask handles negative `x`
+// correctly without a sign-fixup branch, and the whole function reduces to a handful of
+// integer ops + one conditional negate.
 [[gnu::always_inline]] inline int32_t triangleFoldQ31(int64_t x) {
-	float xf = (float)x / (float)ONE_Q31;
-	// Triangle wave with period 4, peaks at ±1, zero crossings at 0 and 2.
-	// out = 1 - |((xf + 1) mod 4) - 2|
-	float g = std::fmod(xf + 1.0f, 4.0f);
-	if (g < 0.0f) {
-		g += 4.0f;
+	constexpr int64_t kUnit = 1LL << 31;       // power-of-2 "unit" (1.0); ~Q31 to within 1 lsb
+	constexpr int64_t kPeriod = 1LL << 33;     // 4 · unit
+	constexpr int64_t kHalfPeriod = 1LL << 32; // 2 · unit — triangle's positive-peak distance
+	// Shift so the triangle's negative peak (xf=−1) lands at p=0; bit-mask is the true modulo
+	// for any int64 by two's-complement semantics.
+	const int64_t p = (x + kUnit) & (kPeriod - 1);
+	int64_t dist = p - kHalfPeriod;
+	if (dist < 0) {
+		dist = -dist;
 	}
-	float result = 1.0f - std::fabs(g - 2.0f);
-	float scaled = result * (float)ONE_Q31;
-	if (scaled >= (float)ONE_Q31) {
+	// dist ∈ [0, 2·unit] ⇒ result ∈ [-unit, +unit]. Clamp symmetric to ±ONE_Q31 (= 2^31 − 1) so
+	// the +unit endpoint doesn't emit INT32_MAX+1 and the −unit endpoint doesn't emit INT32_MIN,
+	// matching the float version's clamp.
+	const int64_t result = kUnit - dist;
+	if (result > (int64_t)ONE_Q31) {
 		return ONE_Q31;
 	}
-	if (scaled <= -(float)ONE_Q31) {
+	if (result < -(int64_t)ONE_Q31) {
 		return -ONE_Q31;
 	}
-	return (int32_t)scaled;
+	return (int32_t)result;
 }
 
 } // namespace
