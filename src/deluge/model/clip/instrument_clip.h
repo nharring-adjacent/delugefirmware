@@ -104,6 +104,7 @@ public:
 	ParamManagerForTimeline backedUpParamManagerMIDI;
 
 	bool inScaleMode; // Probably don't quiz this directly - call isScaleModeClip() instead
+	bool chordStampMode;
 
 	int32_t yScroll;
 

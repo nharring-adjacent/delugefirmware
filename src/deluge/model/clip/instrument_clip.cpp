@@ -80,6 +80,7 @@ InstrumentClip::InstrumentClip(Song* song) : Clip(ClipType::INSTRUMENT), noteRow
 	affectEntire = true;
 
 	inScaleMode = flashStorageCodeToScale(FlashStorage::defaultScale) != NO_SCALE;
+	chordStampMode = false;
 	onKeyboardScreen = false;
 
 	if (song) {
@@ -126,6 +127,7 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
 	inScaleMode = otherInstrumentClip->inScaleMode;
+	chordStampMode = otherInstrumentClip->chordStampMode;
 	wrapEditing = otherInstrumentClip->wrapEditing;
 	wrapEditLevel = otherInstrumentClip->wrapEditLevel;
 	yScroll = otherInstrumentClip->yScroll;
@@ -2296,6 +2298,9 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	writer.writeAttribute("clipName", name.get());
 	writer.writeAttribute("inKeyMode", inScaleMode);
+	if (chordStampMode) {
+		writer.writeAttribute("chordStampMode", 1);
+	}
 	writer.writeAttribute("yScroll", yScroll);
 	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scrollOffset);
 
@@ -2470,6 +2475,10 @@ someError:
 		}
 		else if (!strcmp(tagName, "inKeyMode")) {
 			inScaleMode = reader.readTagOrAttributeValueInt();
+		}
+
+		else if (!strcmp(tagName, "chordStampMode")) {
+			chordStampMode = reader.readTagOrAttributeValueInt();
 		}
 
 		else if (!strcmp(tagName, "instrumentPresetSlot")) {
