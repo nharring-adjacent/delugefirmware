@@ -2495,13 +2495,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Render each voice into a local buffer here
 	bool voice_rendered_in_stereo = renderingVoicesInStereo(modelStackWithSoundFlags);
 
-	// FIXME(@stellar-aria): if we have simulataneous sounds rendering, they'll overwrite
-	// each other in this buffer. It probably should be object or thread-local
-	alignas(CACHE_LINE_SIZE) static q31_t sound_memory[SSI_TX_BUFFER_NUM_SAMPLES * 2];
-	memset(sound_memory, 0, output.size() * sizeof(q31_t) * (voice_rendered_in_stereo ? 2 : 1));
+	// Shared per-Sound voice-mix scratch owned by AudioEngine. Only valid for the duration of
+	// this render() call; Sounds are rendered serially within one AudioEngine::routine() window.
+	q31_t* const voice_mix_memory = AudioEngine::soundVoiceMixMemory.data();
+	memset(voice_mix_memory, 0, output.size() * sizeof(q31_t) * (voice_rendered_in_stereo ? 2 : 1));
 
-	std::span sound_mono{sound_memory, output.size()};
-	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
+	std::span sound_mono{voice_mix_memory, output.size()};
+	std::span sound_stereo{(StereoSample*)voice_mix_memory, output.size()};
 
 	if (!voices_.empty()) {
 

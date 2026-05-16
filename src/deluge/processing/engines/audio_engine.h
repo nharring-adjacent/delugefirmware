@@ -25,6 +25,7 @@
 #include "memory/object_pool.h"
 #include "model/output.h"
 #include "util/containers.h"
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -224,6 +225,7 @@ extern int32_t sizeLastSideChainHit;
 extern StereoFloatSample approxRMSLevel;
 extern AbsValueFollower envelopeFollower;
 extern TaskID routine_task_id;
+extern std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
 void feedReverbBackdoorForGrain(int index, q31_t value);
 
 /// returns whether a voice is allowed to start right now - otherwise it should be deferred to the next tick

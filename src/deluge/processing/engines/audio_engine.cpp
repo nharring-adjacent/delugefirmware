@@ -184,6 +184,11 @@ uint16_t lastRoutineTime;
 
 alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> renderingMemory;
 alignas(CACHE_LINE_SIZE) std::array<int32_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reverbMemory;
+/// Per-Sound voice-mix scratch. Shared workspace, only valid for the duration of a single
+/// Sound::render() call. Today this is safe because Sounds are rendered serially within
+/// one AudioEngine::routine() window. Adding parallel per-Sound rendering would require
+/// making this per-task (e.g. one buffer per render thread / scheduler slot).
+alignas(CACHE_LINE_SIZE) std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
 
 StereoSample* renderingBufferOutputPos = renderingMemory.begin();
 StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
