@@ -4749,10 +4749,12 @@ void Sound::deleteMultiRange(int32_t s, int32_t r) {
 	// Because range storage is about to change, must unassign all voices, and make sure no more can be assigned
 	// during memory allocation
 	killAllVoices();
+	// Save/restore so a caller that already holds the lock isn't silently unlocked here.
+	bool oldAudioRoutineLocked = AudioEngine::audioRoutineLocked;
 	AudioEngine::audioRoutineLocked = true;
 	sources[s].ranges.getElement(r)->~MultiRange();
 	sources[s].ranges.deleteAtIndex(r);
-	AudioEngine::audioRoutineLocked = false;
+	AudioEngine::audioRoutineLocked = oldAudioRoutineLocked;
 }
 
 // This function has to give the same outcome as Source::renderInStereo()

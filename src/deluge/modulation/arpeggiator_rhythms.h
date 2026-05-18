@@ -6,79 +6,19 @@
 #include <cstdint>
 
 typedef struct {
-	uint8_t length; // the number of steps to use, between 1 and 4
-	bool steps[6];  // the steps, whether they should play a note or a silence
+	uint8_t length; // the number of steps to use, between 1 and 16
+	bool steps[16]; // the steps, whether they should play a note or a silence
 } ArpRhythm;
 
-// We define an alias for kMaxMenuValue, because the usage is more
-// obvious that way.
+// kMaxPresetArpRhythm is the highest index into arpRhythmPatterns[].
 //
-// The connection cannot be trivially broken right, now, but it would
-// be nice to do so.
-//
-// Currently:
-// - changing the max menu value means this table is now to wrong size,
-//   which the compiler will happily notice (good)
-// - adding arp patterns so that table grows larger than kMaxMenuValue
-//   will require changing value scaling done by computeCurrentValueForUnsignedMenuItem
-// - changing value scaling will re-scaling values from old song file
-//
-// There's a test that will break if you don't read this comment and
-// break the relationship anyhow.
-const int32_t kMaxPresetArpRhythm = kMaxMenuValue;
-// const uint32_t arpRhythmActiveNotesInPattern[kMaxPresetArpRhythm + 1] = {
-// 	1, // <- 1 step
-// 	1, // <- 3 steps
-// 	2, // <-
-// 	2, // <-
-// 	3, // <- 4 steps
-// 	2, // <-
-// 	3, // <-
-// 	2, // <-
-// 	3, // <-
-// 	1, // <- 5 steps
-// 	4, // <-
-// 	2, // <-
-// 	4, // <-
-// 	2, // <-
-// 	4, // <-
-// 	2, // <-
-// 	4, // <-
-// 	2, // <-
-// 	3, // <-
-// 	3, // <-
-// 	3, // <-
-// 	3, // <-
-// 	3, // <-
-// 	3, // <-
-// 	1, // <- 6 steps
-// 	5, // <-
-// 	2, // <-
-// 	5, // <-
-// 	2, // <-
-// 	5, // <-
-// 	2, // <-
-// 	5, // <-
-// 	2, // <-
-// 	5, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	4, // <-
-// 	3, // <-
-// 	3, // <-
-// 	3, // <-
-// 	4, // <-
-// };
+// This used to be kept equal to kMaxMenuValue so the unsigned-menu scaling
+// path could be shared with other 0..50 params. That coupling was historical
+// and called out as something to break in a comment that lived here for a
+// while -- now broken, with dedicated rhythm scaling helpers in
+// gui/menu_item/value_scaling.{h,cpp}. Bump this freely as new presets are
+// appended; the helpers and rhythm menu items are wired against it.
+const int32_t kMaxPresetArpRhythm = 56;
 const ArpRhythm arpRhythmPatterns[kMaxPresetArpRhythm + 1] = {
     {1, {1, 1, 1, 1, 1, 1}}, // <- 1 step
     {3, {1, 0, 0, 1, 1, 1}}, // <- 3 steps
@@ -131,6 +71,13 @@ const ArpRhythm arpRhythmPatterns[kMaxPresetArpRhythm + 1] = {
     {6, {1, 1, 0, 0, 1, 0}}, // <-
     {6, {1, 0, 1, 0, 0, 1}}, // <-
     {6, {1, 1, 0, 1, 0, 1}}, // <-
+    // Iconic named rhythms (length > 6 requires the widened steps array).
+    {4, {1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // <- 51: Gallop (8-8-16) -- TR/MC-303 feel
+    {4, {1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // <- 52: Reverse Gallop (16-8-8)
+    {8, {1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // <- 53: Tresillo (3-3-2)
+    {16, {1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0}}, // <- 54: Clave Son (3-2)
+    {4, {0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // <- 55: Offbeat -- only the "&" of each beat
+    {16, {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0}}, // <- 56: Dotted 8th -- synth gallop feel
 };
 
 const std::array<char const*, kMaxPresetArpRhythm + 1> arpRhythmPatternNames = {
@@ -216,5 +163,13 @@ const std::array<char const*, kMaxPresetArpRhythm + 1> arpRhythmPatternNames = {
     "00--0-", // <- 48
     "0-0--0", // <- 49
     "00-0-0", // <- 50
+
+    // Iconic named rhythms
+    "Gallop",  // <- 51
+    "RvGalop", // <- 52
+    "Tresilo", // <- 53
+    "Clave",   // <- 54
+    "Offbeat", // <- 55
+    "Dot8th",  // <- 56
 
 };

@@ -748,9 +748,10 @@ void ArpeggiatorBase::increasePatternIndexes(uint8_t numStepRepeats) {
 // Increase random, sequence, rhythm and spread indexes
 void ArpeggiatorBase::increaseSequenceIndexes(uint32_t maxSequenceLength, uint32_t rhythm) {
 	// Sequence Length
-	if (maxSequenceLength > 0) {
-		notesPlayedFromSequence++;
-	}
+	// Always increment notesPlayedFromSequence: it doubles as a step counter for note modes
+	// (CONVERGE/DIVERGE) that read it independently of whether the user set a sequence-length
+	// limit. The maxSequenceLength gate only affects the >= maxSequenceLength reset check.
+	notesPlayedFromSequence++;
 	// Rhythm
 	notesPlayedFromRhythm = (notesPlayedFromRhythm + 1) % arpRhythmPatterns[rhythm].length;
 }
@@ -759,7 +760,7 @@ void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnIn
                                       bool isRatchet) {
 	// Get params
 	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(settings->sequenceLength);
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(settings->rhythm);
+	uint32_t rhythm = computeCurrentValueForRhythmUnsigned(settings->rhythm);
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -1017,6 +1018,78 @@ void ArpeggiatorBase::calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings
 		//  stepRepeatIndex > 0 means we are in a "repeated" step
 		return;
 	}
+	// SAMPLE_HOLD: pick a random note + octave, hold for kSampleHoldStepsPerHold steps.
+	// Has its own short-circuit because it ignores direction state entirely and re-rolls
+	// both note and octave together (the ARP 2600 S&H module sampled a single voltage).
+	if (settings->noteMode == ArpNoteMode::SAMPLE_HOLD) {
+		if (sampleHoldRemaining == 0) {
+			whichNoteCurrentlyOnPostArp = getRandom255() % numActiveNotes;
+			currentOctave = getRandom255() % settings->numOctaves;
+			sampleHoldRemaining = kSampleHoldStepsPerHold;
+		}
+		sampleHoldRemaining--;
+		currentDirection = 1;
+		currentOctaveDirection = 1;
+		return;
+	}
+	// CONVERGE / DIVERGE: index is a function of a step counter modulo numActiveNotes,
+	// so the direction state in the generic UP/DOWN block doesn't apply. Octave wrap
+	// happens when we complete a full pair-sweep.
+	if (settings->noteMode == ArpNoteMode::CONVERGE || settings->noteMode == ArpNoteMode::DIVERGE) {
+		const uint32_t step = notesPlayedFromSequence % numActiveNotes;
+		const bool wrapped = step == 0 && playedFirstArpeggiatedNoteYet;
+		int16_t idx;
+		if (settings->noteMode == ArpNoteMode::CONVERGE) {
+			// Outside-in: 0, N-1, 1, N-2, 2, N-3, ...
+			const int32_t half = step / 2;
+			idx = (step % 2 == 0) ? half : (numActiveNotes - 1 - half);
+		}
+		else {
+			// Inside-out: mid, mid-1, mid+1, mid-2, mid+2, mid-3, ...
+			const int16_t mid = numActiveNotes / 2;
+			if (step == 0) {
+				idx = mid;
+			}
+			else {
+				const int16_t half = (step + 1) / 2;
+				idx = (step & 1) ? (mid - half) : (mid + half);
+			}
+		}
+		whichNoteCurrentlyOnPostArp = std::clamp<int16_t>(idx, 0, numActiveNotes - 1);
+		currentDirection = 1;
+		if (wrapped) {
+			// Bump octave the same way UP_DOWN does at its wrap boundary.
+			if (settings->numOctaves > 1) {
+				ArpOctaveMode octaveMode = settings->octaveMode;
+				randomNotesPlayedFromOctave = 0;
+				if (octaveMode == ArpOctaveMode::RANDOM) {
+					currentOctave = getRandom255() % settings->numOctaves;
+				}
+				else if (octaveMode == ArpOctaveMode::UP_DOWN || octaveMode == ArpOctaveMode::ALTERNATE) {
+					currentOctave += currentOctaveDirection;
+					if (currentOctave > settings->numOctaves - 1) {
+						currentOctaveDirection = -1;
+						currentOctave = settings->numOctaves - (octaveMode == ArpOctaveMode::ALTERNATE ? 2 : 1);
+					}
+					else if (currentOctave < 0) {
+						currentOctaveDirection = 1;
+						currentOctave = (octaveMode == ArpOctaveMode::ALTERNATE) ? 1 : 0;
+					}
+				}
+				else {
+					currentOctaveDirection = (octaveMode == ArpOctaveMode::DOWN) ? -1 : 1;
+					currentOctave += currentOctaveDirection;
+					if (currentOctave >= settings->numOctaves) {
+						currentOctave = 0;
+					}
+					else if (currentOctave < 0) {
+						currentOctave = settings->numOctaves - 1;
+					}
+				}
+			}
+		}
+		return;
+	}
 	// If FULL-RANDOM (RANDOM for both Note and Octave)
 	// we do the same thing whether playedFirstArpeggiatedNoteYet or not
 	if (settings->noteMode == ArpNoteMode::RANDOM && settings->octaveMode == ArpOctaveMode::RANDOM) {
@@ -1086,13 +1159,39 @@ void ArpeggiatorBase::calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings
 				}
 				// dice >= 128 && dice < 256 (50% probability), just play normally
 			}
-			whichNoteCurrentlyOnPostArp += currentDirection;
+			// Most modes step by 1; THIRDS_UP/THIRDS_DOWN step by 2 (skip-thirds Waldorf feel).
+			const int8_t stride = (noteMode == ArpNoteMode::THIRDS_UP || noteMode == ArpNoteMode::THIRDS_DOWN) ? 2 : 1;
+			// Force a direction on the THIRDS_DOWN mode (it uses the existing wrap logic but with stride 2).
+			if (noteMode == ArpNoteMode::THIRDS_DOWN && currentDirection != -1) {
+				currentDirection = -1;
+			}
+			else if (noteMode == ArpNoteMode::THIRDS_UP && currentDirection != 1) {
+				currentDirection = 1;
+			}
+			whichNoteCurrentlyOnPostArp += currentDirection * stride;
+
+			// CHORD_BUILDER advances chord-size each step independent of the index walk; the
+			// per-step note pick still uses whichNoteCurrentlyOnPostArp as the "root" of the
+			// stack, which means we want it to march forward without wrapping mid-cycle.
+			// switchNoteOn handles the multi-note emission.
+			if (noteMode == ArpNoteMode::CHORD_BUILDER) {
+				chordBuildStep++;
+				if (chordBuildStep >= numActiveNotes) {
+					chordBuildStep = 0;
+				}
+			}
 
 			// If reached top of notes (so current direction must be up)
 			if (whichNoteCurrentlyOnPostArp >= numActiveNotes) {
-				changingOctaveDirection = (int32_t)currentOctave >= numOctaves - 1 && noteMode != ArpNoteMode::UP_DOWN
-				                          && noteMode != ArpNoteMode::RANDOM && octaveMode == ArpOctaveMode::ALTERNATE;
-				if (changingOctaveDirection) {
+				const bool altSkipRepeat = (int32_t)currentOctave >= numOctaves - 1 && noteMode != ArpNoteMode::UP_DOWN
+				                           && noteMode != ArpNoteMode::RANDOM && octaveMode == ArpOctaveMode::ALTERNATE;
+				changingOctaveDirection = altSkipRepeat;
+				if (noteMode == ArpNoteMode::PENDULUM) {
+					// Bounce without repeating the endpoint (true ping-pong).
+					currentDirection = -1;
+					whichNoteCurrentlyOnPostArp = std::max<int16_t>(0, numActiveNotes - 2);
+				}
+				else if (changingOctaveDirection) {
 					// Now go down (without repeating)
 					currentDirection = -1;
 					whichNoteCurrentlyOnPostArp = numActiveNotes - 2;
@@ -1102,17 +1201,37 @@ void ArpeggiatorBase::calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings
 					currentDirection = -1;
 					whichNoteCurrentlyOnPostArp = numActiveNotes - 1;
 				}
-				else { // Up or AsPlayed
-					// Start on next octave first note
+				else if (noteMode == ArpNoteMode::THIRDS_UP) {
+					// Restart stride-by-2 pass at the bottom on next octave.
+					// Notes 1,3,5... (the "other parity") are not visited by THIRDS_UP --
+					// users wanting full coverage can switch to a non-stride mode.
 					whichNoteCurrentlyOnPostArp = 0;
+					changeOctave = true;
+				}
+				else { // Up, AsPlayed, CASCADE, STACK_OCT, CHORD_BUILDER
+					// Start on next octave first note. CASCADE rotates the starting offset
+					// so each successive octave starts one note further in -- this produces the
+					// classic Kurzweil "waterfall" feel when used with numOctaves > 1.
+					if (noteMode == ArpNoteMode::CASCADE && numOctaves > 1) {
+						whichNoteCurrentlyOnPostArp = (currentOctave + 1) % numActiveNotes;
+					}
+					else {
+						whichNoteCurrentlyOnPostArp = 0;
+					}
 					changeOctave = true;
 				}
 			}
 			// Or, if reached bottom of notes (so current direction must be down)
 			else if (whichNoteCurrentlyOnPostArp < 0) {
-				changingOctaveDirection = (int32_t)currentOctave <= 0 && noteMode != ArpNoteMode::UP_DOWN
-				                          && noteMode != ArpNoteMode::RANDOM && octaveMode == ArpOctaveMode::ALTERNATE;
-				if (changingOctaveDirection) {
+				const bool altSkipRepeat = (int32_t)currentOctave <= 0 && noteMode != ArpNoteMode::UP_DOWN
+				                           && noteMode != ArpNoteMode::RANDOM && octaveMode == ArpOctaveMode::ALTERNATE;
+				changingOctaveDirection = altSkipRepeat;
+				if (noteMode == ArpNoteMode::PENDULUM) {
+					// Bounce without repeating the endpoint.
+					currentDirection = 1;
+					whichNoteCurrentlyOnPostArp = (numActiveNotes > 1) ? 1 : 0;
+				}
+				else if (changingOctaveDirection) {
 					// Now go up
 					currentDirection = 1;
 					whichNoteCurrentlyOnPostArp = 1;
@@ -1121,6 +1240,11 @@ void ArpeggiatorBase::calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings
 					// Start on next octave first note
 					whichNoteCurrentlyOnPostArp = 0;
 					currentDirection = 1;
+					changeOctave = true;
+				}
+				else if (noteMode == ArpNoteMode::THIRDS_DOWN) {
+					// Restart stride-by-2 pass at the top on next octave.
+					whichNoteCurrentlyOnPostArp = numActiveNotes - 1;
 					changeOctave = true;
 				}
 				else { // Down
@@ -1189,19 +1313,29 @@ void ArpeggiatorBase::calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings
 
 // Set initial values for note and octave
 void ArpeggiatorBase::setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes) {
+	// Reset state owned by the new modes; cheap to do unconditionally.
+	chordBuildStep = 0;
+	sampleHoldRemaining = 0;
+
 	// NOTE
-	if (settings->noteMode == ArpNoteMode::RANDOM) {
-		// Note: Random
+	if (settings->noteMode == ArpNoteMode::RANDOM || settings->noteMode == ArpNoteMode::SAMPLE_HOLD) {
+		// Note: Random (SAMPLE_HOLD will re-roll immediately on first step since sampleHoldRemaining=0)
 		whichNoteCurrentlyOnPostArp = getRandom255() % numActiveNotes;
 		currentDirection = 1;
 	}
-	else if (settings->noteMode == ArpNoteMode::DOWN) {
-		// Note: Down
+	else if (settings->noteMode == ArpNoteMode::DOWN || settings->noteMode == ArpNoteMode::THIRDS_DOWN) {
+		// Note: Down (THIRDS_DOWN starts from top like DOWN)
 		whichNoteCurrentlyOnPostArp = numActiveNotes - 1;
 		currentDirection = -1;
 	}
+	else if (settings->noteMode == ArpNoteMode::DIVERGE) {
+		// DIVERGE: middle-out -- the per-step formula owns indexing; this is just a sensible seed.
+		whichNoteCurrentlyOnPostArp = numActiveNotes / 2;
+		currentDirection = 1;
+	}
 	else {
-		// Note: Up or Up&Down
+		// Note: Up or Up&Down (and all other up-starting modes including PENDULUM, CONVERGE,
+		// THIRDS_UP, CASCADE, STACK_OCT, CHORD_BUILDER)
 		whichNoteCurrentlyOnPostArp = 0;
 		currentDirection = 1;
 	}
@@ -1248,7 +1382,7 @@ void Arpeggiator::rearrangePatterntArpNotes(ArpeggiatorSettings* settings) {
 void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) {
 	// Get params
 	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(settings->sequenceLength);
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(settings->rhythm);
+	uint32_t rhythm = computeCurrentValueForRhythmUnsigned(settings->rhythm);
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -1370,10 +1504,41 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 		// Set the note(s) to be played
 		arpNote->noteCodeOnPostArp[0] = note; // This is the main note, whether we play chord or not
 		arpNote->noteStatus[0] = ArpNoteStatus::PENDING;
+
+		// STACK_OCT: emit the same note one octave up alongside the root (Oberheim doubled-octave stack).
+		// We populate slot 1 here and skip the chord-probability path below, since STACK_OCT defines the
+		// extra notes itself. CHORD_BUILDER does the same but uses the held-note set.
+		if (settings->noteMode == ArpNoteMode::STACK_OCT) {
+			int16_t octaveUp = note + 12;
+			if (octaveUp <= 127) {
+				arpNote->noteCodeOnPostArp[1] = octaveUp;
+				arpNote->noteStatus[1] = ArpNoteStatus::PENDING;
+			}
+		}
+		else if (settings->noteMode == ArpNoteMode::CHORD_BUILDER) {
+			// Emit the first (chordBuildStep + 1) notes from the held-note pool as a chord.
+			// chordBuildStep was advanced in calculateNextNoteAndOrOctave; on step 0 we just emit
+			// the root (which is already in slot 0), step 1 adds notes[1], etc., up to ARP_MAX_INSTRUCTION_NOTES.
+			const uint8_t baseNoteCode = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+			const int16_t octaveOffset = note - baseNoteCode; // preserve any octave/spread offset for stack members
+			const uint8_t extras = std::min<uint8_t>(chordBuildStep, ARP_MAX_INSTRUCTION_NOTES - 1);
+			for (uint8_t n = 1; n <= extras; n++) {
+				ArpNote* extraNote = (ArpNote*)notes.getElementAddress(n);
+				int16_t stacked =
+				    extraNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] + octaveOffset;
+				if (stacked < 0 || stacked > 127) {
+					continue;
+				}
+				arpNote->noteCodeOnPostArp[n] = stacked;
+				arpNote->noteStatus[n] = ArpNoteStatus::PENDING;
+			}
+		}
+
 		// Now get additional notes to be played
 		const MusicalKey musical_key = currentSong->key;
 		const int8_t degree = musical_key.degreeOf(note);
-		if (shouldPlayChordNote && degree >= 0 && musical_key.modeNotes.count() >= 5) {
+		if (shouldPlayChordNote && degree >= 0 && musical_key.modeNotes.count() >= 5
+		    && settings->noteMode != ArpNoteMode::STACK_OCT && settings->noteMode != ArpNoteMode::CHORD_BUILDER) {
 			// Play chord!
 			// Limitation: we will only try to play chords for notes in the scale, and if scale has at least 5 notes
 			const int8_t base_offset = musical_key.modeNotes[degree % musical_key.modeNotes.count()];

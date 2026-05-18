@@ -90,6 +90,12 @@ void KeyboardLayoutIsomorphic::offsetPads(int32_t offset, bool shiftEnabled) {
 void KeyboardLayoutIsomorphic::precalculate() {
 	KeyboardStateIsomorphic& state = getState().isomorphic;
 
+	// Defense-in-depth clamp. The load-time clamp in InstrumentClip::readFromFile already enforces
+	// this, and offsetPads clamps on the shift-encoder path, but the noteColours buffer below is
+	// sized for kMaxIsomorphicRowInterval — a rowInterval ever observed higher than that here is a
+	// buffer overflow.
+	state.rowInterval = std::clamp(state.rowInterval, kMinIsomorphicRowInterval, kMaxIsomorphicRowInterval);
+
 	// Pre-Buffer colours for next renderings
 	for (int32_t i = 0; i < (kDisplayHeight * state.rowInterval + kDisplayWidth); ++i) {
 		noteColours[i] = getNoteColour(state.scrollOffset + i);

@@ -20,6 +20,7 @@
 #include "io/debug/log.h"
 #include "resource_checker.h"
 #include <algorithm>
+#include <atomic>
 #if !IN_UNIT_TESTS
 #include "memory/general_memory_allocator.h"
 #endif
@@ -204,18 +205,27 @@ void TaskManager::setNextRunTimeforCurrentTask(Time seconds) {
 void TaskManager::unblockTask(TaskID id) {
 	if (id > 0 && id < kMaxTasks) [[likely]] {
 		auto* current_task = &list[id];
-		if (current_task->state == State::BLOCKED) {
-			current_task->state = State::READY;
-		}
+		// Called from ISR (today only the encoder IRQ handlers). Use a release store so the
+		// transition is well-defined under the C++ memory model and pairs with the consumer's
+		// acquire load in the scheduler. Storing unconditionally also means an ISR wake cannot
+		// be silently dropped when state is observed as READY mid-blockTask (the task itself
+		// double-checks after blockTask returns; see interpretEncodersTask).
+		std::atomic_ref<State> state_ref{current_task->state};
+		state_ref.store(State::READY, std::memory_order_release);
 	}
 }
 
 void TaskManager::blockTask(TaskID id) {
 	if (id > 0 && id < kMaxTasks) [[likely]] {
 		auto* current_task = &list[id];
-		if (current_task->state == State::READY) {
-			current_task->state = State::BLOCKED;
-		}
+		// Foreground transition READY -> BLOCKED. The CAS makes the check-and-write atomic
+		// with respect to the ISR's unblockTask above (which writes READY unconditionally).
+		// If the ISR fires between the CAS's read and write, the CAS fails and we leave state
+		// READY so the scheduler runs the task again to drain whatever the ISR enqueued.
+		std::atomic_ref<State> state_ref{current_task->state};
+		State expected = State::READY;
+		state_ref.compare_exchange_strong(expected, State::BLOCKED, std::memory_order_acq_rel,
+		                                  std::memory_order_relaxed);
 	}
 }
 

@@ -39,10 +39,33 @@ TEST(ValueScalingTest, panValueScaling) {
 	CHECK_EQUAL(INT32_MAX, computeFinalValueForPan(25));
 }
 
-TEST(ValueScalingTest, consistentArpAndMenuMaxValues) {
-	// See comment above definition of kMaxPresetArpRhythm
-	CHECK_EQUAL(kMaxMenuValue, kMaxPresetArpRhythm);
-	CHECK_EQUAL(50, kMaxPresetArpRhythm);
+TEST(ValueScalingTest, rhythmMaxIsDecoupled) {
+	// The rhythm parameter has its own scaling helpers (see value_scaling.h),
+	// so kMaxPresetArpRhythm can grow without affecting other 0..kMaxMenuValue menus.
+	CHECK(kMaxPresetArpRhythm > kMaxMenuValue);
+}
+
+TEST(ValueScalingTest, rhythmStandardValueScaling) {
+	for (int i = 0; i <= kMaxPresetArpRhythm; i++) {
+		int32_t finalValue = computeFinalValueForRhythmStandard(i);
+		int32_t currentValue = computeCurrentValueForRhythmStandard(finalValue);
+		CHECK_EQUAL(i, currentValue);
+	}
+	CHECK_EQUAL(INT32_MIN, computeFinalValueForRhythmStandard(0));
+	CHECK_EQUAL(INT32_MAX, computeFinalValueForRhythmStandard(kMaxPresetArpRhythm));
+	CHECK_EQUAL(0, computeCurrentValueForRhythmStandard(INT32_MIN));
+	CHECK_EQUAL(kMaxPresetArpRhythm, computeCurrentValueForRhythmStandard(INT32_MAX));
+}
+
+TEST(ValueScalingTest, rhythmUnsignedValueScaling) {
+	for (int i = 0; i <= kMaxPresetArpRhythm; i++) {
+		uint32_t finalValue = computeFinalValueForRhythmUnsigned(i);
+		int32_t currentValue = computeCurrentValueForRhythmUnsigned(finalValue);
+		CHECK_EQUAL(i, currentValue);
+	}
+	CHECK_EQUAL(0, computeFinalValueForRhythmUnsigned(0));
+	CHECK_EQUAL(0, computeCurrentValueForRhythmUnsigned(0));
+	CHECK_EQUAL(kMaxPresetArpRhythm, computeCurrentValueForRhythmUnsigned(UINT32_MAX));
 }
 
 TEST(ValueScalingTest, unsignedMenuItemValueScaling) {

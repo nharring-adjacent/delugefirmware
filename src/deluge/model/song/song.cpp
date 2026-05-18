@@ -4732,6 +4732,20 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 		return output;
 	}
 
+	// Same re-entrancy posture as View::navigateThroughPresetsForInstrumentClip: today the
+	// cooperative scheduler + sdRoutineLock already serialise this path, but the function calls
+	// loadInstrumentPresetUI.doPresetNavigation which touches process-wide singletons. Make the
+	// protection explicit so future yields can't get us into nested mutation.
+	static bool alreadyNavigating = false;
+	if (alreadyNavigating) {
+		return output;
+	}
+	alreadyNavigating = true;
+	struct NavGuard {
+		bool& flag;
+		~NavGuard() { flag = false; }
+	} navGuard{alreadyNavigating};
+
 	actionLogger.deleteAllLogs();
 
 	Instrument* oldInstrument = (Instrument*)output;

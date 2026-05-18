@@ -909,6 +909,11 @@ extern "C" bool yieldingRoutineWithTimeoutForSD(RunCondition until, double timeo
 	sdRoutineLock = true;
 	bool ret = yieldWithTimeout(until, timeoutSeconds);
 	sdRoutineLock = false;
+	// Edges that arrived on encoders during the SD window were skipped by interpretEncoders
+	// (skipActioning was forced true and function encoders queued via REMIND_ME_OUTSIDE_CARD_ROUTINE).
+	// If the user has stopped turning, no further ISR will fire to wake the encoder task; unblock
+	// it explicitly so the queued data gets drained now that the lock is released.
+	unblockTask(encoders::EncoderTaskID);
 	return ret;
 }
 
@@ -929,6 +934,8 @@ extern "C" void yieldingRoutineForSD(RunCondition until) {
 	sdRoutineLock = true;
 	yield(until);
 	sdRoutineLock = false;
+	// See yieldingRoutineWithTimeoutForSD: queued encoder edges need an explicit wake here.
+	unblockTask(encoders::EncoderTaskID);
 }
 enum class UIStage { oled, readEnc, readButtons };
 
@@ -967,6 +974,8 @@ extern "C" void routineForSD(void) {
 		break;
 	}
 	sdRoutineLock = false;
+	// See yieldingRoutineWithTimeoutForSD: queued encoder edges need an explicit wake here.
+	unblockTask(encoders::EncoderTaskID);
 }
 
 extern "C" void sdCardInserted(void) {

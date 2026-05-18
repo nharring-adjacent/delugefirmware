@@ -43,29 +43,49 @@ public:
 
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		using enum l10n::String;
+		// Order MUST match the ArpNoteMode enum in src/definitions_cxx.hpp -- the
+		// Selection menu maps option index directly to enum value.
 		if (optType == OptType::SHORT) {
 			return {
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_UP),        //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_DOWN),      //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_UP_DOWN),   //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_RANDOM),    //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK1),     //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK2),     //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK3),     //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_AS_PLAYED), //<
-			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_PATTERN),   //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_UP),            //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_DOWN),          //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_UP_DOWN),       //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_RANDOM),        //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK1),         //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK2),         //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_WALK3),         //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_AS_PLAYED),     //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_PATTERN),       //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_PENDULUM),      //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_CONVERGE),      //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_DIVERGE),       //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_THIRDS_UP),     //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_THIRDS_DOWN),   //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_CASCADE),       //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_STACK_OCT),     //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_CHORD_BUILDER), //<
+			    l10n::getView(l10n::built_in::seven_segment, STRING_FOR_SAMPLE_HOLD),   //<
 			};
 		}
 		return {
-		    l10n::getView(STRING_FOR_UP),        //<
-		    l10n::getView(STRING_FOR_DOWN),      //<
-		    l10n::getView(STRING_FOR_UP_DOWN),   //<
-		    l10n::getView(STRING_FOR_RANDOM),    //<
-		    l10n::getView(STRING_FOR_WALK1),     //<
-		    l10n::getView(STRING_FOR_WALK2),     //<
-		    l10n::getView(STRING_FOR_WALK3),     //<
-		    l10n::getView(STRING_FOR_AS_PLAYED), //<
-		    l10n::getView(STRING_FOR_PATTERN),   //<
+		    l10n::getView(STRING_FOR_UP),            //<
+		    l10n::getView(STRING_FOR_DOWN),          //<
+		    l10n::getView(STRING_FOR_UP_DOWN),       //<
+		    l10n::getView(STRING_FOR_RANDOM),        //<
+		    l10n::getView(STRING_FOR_WALK1),         //<
+		    l10n::getView(STRING_FOR_WALK2),         //<
+		    l10n::getView(STRING_FOR_WALK3),         //<
+		    l10n::getView(STRING_FOR_AS_PLAYED),     //<
+		    l10n::getView(STRING_FOR_PATTERN),       //<
+		    l10n::getView(STRING_FOR_PENDULUM),      //<
+		    l10n::getView(STRING_FOR_CONVERGE),      //<
+		    l10n::getView(STRING_FOR_DIVERGE),       //<
+		    l10n::getView(STRING_FOR_THIRDS_UP),     //<
+		    l10n::getView(STRING_FOR_THIRDS_DOWN),   //<
+		    l10n::getView(STRING_FOR_CASCADE),       //<
+		    l10n::getView(STRING_FOR_STACK_OCT),     //<
+		    l10n::getView(STRING_FOR_CHORD_BUILDER), //<
+		    l10n::getView(STRING_FOR_SAMPLE_HOLD),   //<
 		};
 	}
 };

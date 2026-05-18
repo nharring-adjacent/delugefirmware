@@ -30,12 +30,12 @@ using namespace hid::display;
 class Rhythm final : public ArpNonSoundInteger {
 public:
 	using ArpNonSoundInteger::ArpNonSoundInteger;
+	[[nodiscard]] int32_t getMaxValue() const override { return kMaxPresetArpRhythm; }
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->rhythm));
+		this->setValue(computeCurrentValueForRhythmUnsigned(soundEditor.currentArpSettings->rhythm));
 	}
 	void writeCurrentValue() override {
-		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->rhythm = value;
+		soundEditor.currentArpSettings->rhythm = computeFinalValueForRhythmUnsigned(this->getValue());
 	}
 
 	void drawValue() override { display->setScrollingText(arpRhythmPatternNames[this->getValue()]); }

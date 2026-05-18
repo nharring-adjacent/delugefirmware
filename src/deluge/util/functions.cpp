@@ -1215,6 +1215,33 @@ char const* arpNoteModeToString(ArpNoteMode mode) {
 	case ArpNoteMode::PATTERN:
 		return "pattern";
 
+	case ArpNoteMode::PENDULUM:
+		return "pendulum";
+
+	case ArpNoteMode::CONVERGE:
+		return "converge";
+
+	case ArpNoteMode::DIVERGE:
+		return "diverge";
+
+	case ArpNoteMode::THIRDS_UP:
+		return "thirdsUp";
+
+	case ArpNoteMode::THIRDS_DOWN:
+		return "thirdsDown";
+
+	case ArpNoteMode::CASCADE:
+		return "cascade";
+
+	case ArpNoteMode::STACK_OCT:
+		return "stackOct";
+
+	case ArpNoteMode::CHORD_BUILDER:
+		return "chordBuilder";
+
+	case ArpNoteMode::SAMPLE_HOLD:
+		return "sampleHold";
+
 	default:
 		return "up";
 	}
@@ -1244,6 +1271,33 @@ ArpNoteMode stringToArpNoteMode(char const* string) {
 	}
 	else if (!strcmp(string, "random")) {
 		return ArpNoteMode::RANDOM;
+	}
+	else if (!strcmp(string, "pendulum")) {
+		return ArpNoteMode::PENDULUM;
+	}
+	else if (!strcmp(string, "converge")) {
+		return ArpNoteMode::CONVERGE;
+	}
+	else if (!strcmp(string, "diverge")) {
+		return ArpNoteMode::DIVERGE;
+	}
+	else if (!strcmp(string, "thirdsUp")) {
+		return ArpNoteMode::THIRDS_UP;
+	}
+	else if (!strcmp(string, "thirdsDown")) {
+		return ArpNoteMode::THIRDS_DOWN;
+	}
+	else if (!strcmp(string, "cascade")) {
+		return ArpNoteMode::CASCADE;
+	}
+	else if (!strcmp(string, "stackOct")) {
+		return ArpNoteMode::STACK_OCT;
+	}
+	else if (!strcmp(string, "chordBuilder")) {
+		return ArpNoteMode::CHORD_BUILDER;
+	}
+	else if (!strcmp(string, "sampleHold")) {
+		return ArpNoteMode::SAMPLE_HOLD;
 	}
 	else {
 		return ArpNoteMode::UP;

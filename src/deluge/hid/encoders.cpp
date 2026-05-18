@@ -133,6 +133,26 @@ void init() {
 void interpretEncodersTask() {
 	interpretEncoders(false);
 	blockTask(EncoderTaskID);
+	// Close the lost-wake-up race: an encoder ISR may have fired after interpretEncoders
+	// consumed the last edge but before blockTask transitioned state to BLOCKED. In that
+	// window the ISR's unblockTask store would have raced with the foreground transition
+	// and the wake can effectively be dropped, leaving us asleep with an edge still
+	// recorded. Re-check every encoder non-destructively here; if any has pending data
+	// we self-unblock so the scheduler runs us again to drain it.
+	//
+	// Skip the re-check when sdRoutineLock is held: interpretEncoders intentionally leaves
+	// mod-knob encPos and function-encoder detentPos unconsumed in that case (function
+	// encoders queue a REMIND_ME_OUTSIDE_CARD_ROUTINE result), so any pending value here
+	// is "stuck until SD finishes" rather than "lost wake-up." Re-unblocking would just
+	// spin the task on its 1ms back-off until SD releases.
+	if (!sdRoutineLock) {
+		for (auto& encoder : encoders) {
+			if (encoder.hasPendingData()) {
+				unblockTask(EncoderTaskID);
+				break;
+			}
+		}
+	}
 }
 
 bool interpretEncoders(bool skipActioning) {

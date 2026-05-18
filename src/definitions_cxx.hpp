@@ -565,6 +565,19 @@ enum class ArpNoteMode {
 	WALK3,
 	AS_PLAYED,
 	PATTERN,
+	// Iconic patterns inspired by classic synths (Oberheim Matrix-12, ARP 2600,
+	// Kurzweil K2000, Waldorf Microwave/XT). Order is append-only: do not
+	// reorder, since persistence is via string tag (see arpNoteModeToString
+	// in src/deluge/util/functions.cpp).
+	PENDULUM,      // Up-down ping-pong with no repeated endpoints (ARP / Oberheim)
+	CONVERGE,      // Outside-in pairs: lowest, highest, 2nd-lowest, 2nd-highest...
+	DIVERGE,       // Inside-out pairs starting from the middle
+	THIRDS_UP,     // Stride-by-two upwards; alternates parity each pass
+	THIRDS_DOWN,   // Stride-by-two downwards; alternates parity each pass
+	CASCADE,       // Multi-octave waterfall: starting offset shifts each octave
+	STACK_OCT,     // Each step plays the note + the same note one octave up
+	CHORD_BUILDER, // Progressively add notes to a chord (Kurzweil-style)
+	SAMPLE_HOLD,   // Random pitch held for several steps (ARP 2600 S&H)
 };
 
 enum class ArpOctaveMode {

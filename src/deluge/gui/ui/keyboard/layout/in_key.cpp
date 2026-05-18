@@ -87,6 +87,18 @@ void KeyboardLayoutInKey::offsetPads(int32_t offset, bool shiftEnabled) {
 void KeyboardLayoutInKey::precalculate() {
 	KeyboardStateInKey& state = getState().inKey;
 
+	// Defense-in-depth clamp. See KeyboardLayoutIsomorphic::precalculate for rationale —
+	// noteColours below is sized for kMaxInKeyRowInterval and a higher value buffer-overflows.
+	state.rowInterval = std::clamp(state.rowInterval, kMinInKeyRowInterval, kMaxInKeyRowInterval);
+
+	// noteFromPadIndex divides by getScaleNoteCount(). selectLayout forces scale-mode entry before
+	// landing on InKey, so this should always be >0 in practice, but bail rather than divide-by-zero
+	// if some path ever lands here without a populated scale (which would freeze/crash the audio
+	// thread when the resulting rendering call reads garbage).
+	if (getScaleNoteCount() == 0) {
+		return;
+	}
+
 	// Pre-Buffer colours for next renderings
 	for (int32_t i = 0; i < (kDisplayHeight * state.rowInterval + kDisplayWidth); ++i) {
 		noteColours[i] = getNoteColour(noteFromPadIndex(state.scrollOffset + i));
