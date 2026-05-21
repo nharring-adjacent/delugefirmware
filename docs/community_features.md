@@ -708,6 +708,21 @@ In `KEYBOARD VIEW`, macros are available as a sidebar control.
     - In the highpass ladder filter `FM` adds filter FM. Try it with the resonance up!
 - `FILTER ROUTE` is accessible via the `SOUND` menu only and adjusts the filter order from `HPF TO LPF`, `LPF TO HPF`,
   or `PARALLEL`.
+- Three new filter models join the ladder and SVF filters in the `LPF MODE` and `HPF MODE` menus. They are
+  selected the same way and use the same third-parameter pad (the pad under `dB/OCT`):
+    - **Formant** (`FRMT`) - a vowel filter built from parallel bandpass formants. Its third parameter,
+      `VOWEL`, morphs smoothly through a continuum of phonemes - from dark nasals, through the open and
+      close vowels, into bright fricatives - so a single sweep glides across vowel timbres. `FREQUENCY`
+      shifts all the formants together; `RESONANCE` sharpens or softens them. Available in both the LPF
+      and HPF slots.
+    - **Comb** (`COMB`) - a feedback comb filter. `FREQUENCY` sets the delay length (the comb's pitch)
+      and `RESONANCE` sets the feedback: low values gently notch the sound, high values ring like a
+      plucked string (Karplus-Strong). The third parameter, `DAMPING`, is a lowpass inside the feedback
+      loop - low for a bright comb, high for a darker, flanged tone. LPF slot only.
+    - **Phaser** (`PHSR`) - a four-stage all-pass phaser. `FREQUENCY` sweeps the notches and `RESONANCE`
+      sets the wet/dry mix (at 0 the dry signal passes through untouched). The third parameter,
+      `FEEDBACK`, adds self-resonance for deeper, more vocal notches. Available in both the LPF and HPF
+      slots.
 
 #### 4.2.2 - Stereo Chorus
 
@@ -945,6 +960,27 @@ to each individual note onset. ([#1978])
 - ([#3388]) Added `KIT ARPEGGIATOR` for `KIT` clips. This allows the user to engage an arpeggiator layer on top of the kit rows,
   which will control which rows receive note ON's and note OFF's. That means that the kit rows can have their own arpeggiators also
   enabled, which allows for unlimited possible pattern combinations. This feature is also explained in [Arpeggiator Documentation]
+- Nine new arpeggiator note modes join the `NOTE MODE` menu, inspired by classic hardware arpeggiators
+  (Oberheim Matrix-12, ARP 2600, Kurzweil K2000, Waldorf Microwave/XT):
+    - `Pendulum` (`PEND`) - an up-and-down ping-pong that never repeats the top or bottom note.
+    - `Converge` (`CONV`) - outside-in: lowest note, highest note, second-lowest, second-highest, and so on.
+    - `Diverge` (`DIVR`) - inside-out: starts from the middle note and works outward.
+    - `Thirds Up` (`3RDU`) - climbs the held notes two at a time, filling in the skipped notes on the next pass.
+    - `Thirds Down` (`3RDD`) - the same stride-by-two motion, descending.
+    - `Cascade` (`CASC`) - a multi-octave waterfall whose starting note shifts on each octave.
+    - `Octave Stack` (`STAK`) - every step plays its note together with the same note one octave up.
+    - `Chord Builder` (`BLDR`) - progressively stacks the held notes into a growing chord.
+    - `Sample & Hold` (`S&H`) - holds a randomly chosen note for several steps before picking another.
+- The arpeggiator `RHYTHM` presets have been expanded. Rhythm patterns can now be up to 16 steps long, and
+  six named groove rhythms have been added after the numeric patterns: `Gallop`, `Reverse Gallop`,
+  `Tresillo`, `Clave`, `Offbeat` and `Dotted 8th`.
+- Added `FLATTEN ARP` (`FLAT`) to the `ARPEGGIATOR > BASIC` menu (synth, MIDI and CV clips). It "bakes" the
+  arpeggiated performance into plain notes: the arpeggiator is run through the whole clip offline and every
+  note it would play is written into a brand-new clip on the same track, with the arpeggiator switched off.
+  The original clip is left untouched and the new clip is inserted right after it (`Flattened to new clip`
+  is shown on success). The clip's arpeggiator must be on and synced to the clock - flattening an arp that
+  is off, un-synced, empty, or on a kit clip is declined with a popup (`Arp is off`, `Arp must be synced`,
+  `No notes to flatten`, `Can't flatten kit clip`).
 
 #### 4.3.9 - Randomizer
 
@@ -982,6 +1018,20 @@ to each individual note onset. ([#1978])
 
 #### 4.3.14 - Save/Load Patterns
 - ([#3352]) Added ability to save / load Pattern-Files to Files. A Pattern represents all Notes of the actual Deluge Screen including Velocity, Probability, Lift, Iterance and Fill. The Patterns can be either of Type melodic Instrument (Synth, Midi, CV) or rhythmic Instrument (Kit, Drum). It's also possible to convert Midi-Files to patterns, which can then be used on the Deluge. See documentation at [Save / Load Patterns feature ] for more info.
+
+#### 4.3.15 - Chord Stamp Mode
+
+- Chord Stamp brings the Keyboard View's chord pads to the step grid. Press `SHIFT` + `KEYBOARD` to toggle
+  it - the `KEYBOARD` LED lights while it is active. The mode is remembered per clip and is not available on
+  kit clips.
+- While active, the sidebar audition column becomes eight chord-type pads: `FIFTH`, `SUS2`, `MINOR`,
+  `MAJOR`, `SUS4`, `MINOR7`, `DOMINANT7` and `MAJOR7`. Hold a step pad in the main grid - that sets the
+  chord's root note, position and length - then tap a sidebar chord pad to stamp in the rest of the chord.
+  Any note rows the chord needs are created automatically.
+- Tapping a chord pad again pins it as the default so you can keep stamping that chord; the sidebar pads
+  light to show the active and pinned selections.
+- The two-press length-edit gesture extends the whole stamped chord across all of its rows at once, so
+  chord sustains can be drawn in a single motion. Each chord stamp is a single undo step.
 
 ### 4.4 - Instrument Clip View - Synth/MIDI/CV Clip Features
 
@@ -1198,6 +1248,27 @@ as an oscillator type within the subtractive engine, so it can be combined with 
   (and also base note for drums) that will be sent at the same time as the sound triggers.
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
+
+#### 4.5.11 - New Oscillator Types
+
+- Four new oscillator types are available in the oscillator `TYPE` menu, alongside the existing waveforms
+  and the DX7 type. They run inside the subtractive engine, so each can be filtered, modulated and layered
+  with the second oscillator like any other waveform, and their parameters are patchable and automatable.
+    - **Phase distortion** (`PD`) - a Casio CZ-style phase-distortion oscillator. A `CZ SHAPE` (`SHPE`)
+      sub-menu picks one of seven shapes - `Saw`, `Square`, `Pulse`, `Sine-pulse`, `Reso saw`, `Reso tri`,
+      `Reso trap` - and the oscillator's `PULSE WIDTH` sets the distortion amount, sweeping from a pure
+      sine up to bright, resonant timbres.
+    - **Wavefolder** (`Wavefolder`) - a West-Coast-style wavefolding oscillator. `PULSE WIDTH` sets the
+      fold amount (0 = pure sine; higher folds the wave back on itself for a richer spectrum) and
+      `WAVE POSITION` adds a DC offset for asymmetric folding and extra even harmonics. It rewards
+      modulating the fold amount.
+    - **Hypersaw** (`HSAW`) - a band-limited seven-saw stack in the JP-8000 / Access Virus tradition.
+      `PULSE WIDTH` sets the detune spread of the stack; `WAVE POSITION` sets the mix, crossfading from
+      the lone centre saw up to the full detuned stack.
+    - **Supersaw** (`SSAW`) - a second band-limited seven-saw stack, this one with stereo placement.
+      `PULSE WIDTH` sets the per-saw detune; `WAVE POSITION` sets the stereo spread, fanning the seven
+      saws across the stereo field for a wide unison sound.
+  - Both saw stacks are anti-aliased (PolyBLEP), so they stay clean even at high pitch.
 
 ### 4.6 - Instrument Clip View - Kit Clip Features
 
