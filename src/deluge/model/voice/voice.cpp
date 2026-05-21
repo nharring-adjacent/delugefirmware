@@ -2421,15 +2421,31 @@ dontUseCache: {}
 			}
 		}
 		else if (sound.sources[s].oscType == OscType::SUPERSAW) {
-			// Supersaw shares the sawStackPhases[7] state but has its own per-saw stereo panning, so
-			// renderSupersaw accumulates straight into oscBuffer — interleaved L/R when stereoBuffer is
-			// set, mono otherwise (no field to spread into). Detune comes from the PHASE_WIDTH param,
-			// Stereo Spread from the WAVE_INDEX value — both already wired through the mod matrix.
+			// Supersaw shares the sawStackPhases[7] state but does its own per-saw stereo panning.
+			// Detune comes from the PHASE_WIDTH param, Stereo Spread from the WAVE_INDEX value —
+			// both already wired through the mod matrix.
 			int32_t detune = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 			int32_t stereoSpread = sourceWaveIndexesLastTime[s];
 
-			dsp::renderSupersaw(phaseIncrement, detune, stereoSpread, unisonParts[u].sources[s].sawStackPhases,
-			                    sourceAmplitude, amplitudeIncrement, true, stereoBuffer, oscBuffer, numSamples);
+			if (stereoBuffer && stereoUnison) {
+				// Stereo unison: render the per-saw-panned interleaved L/R into scratch, then fold
+				// in the unison pan per-channel via amplitudeL/R — same staging as the stereo-unison
+				// sample path above.
+				int32_t* renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, 2 * SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+				dsp::renderSupersaw(phaseIncrement, detune, stereoSpread, unisonParts[u].sources[s].sawStackPhases,
+				                    sourceAmplitude, amplitudeIncrement, true, true, renderBuffer, numSamples);
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i << 1], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[(i << 1) + 1], amplitudeR) << 2;
+				}
+			}
+			else {
+				// No unison pan to apply — render straight into oscBuffer (interleaved L/R when
+				// stereoBuffer is set, mono otherwise).
+				dsp::renderSupersaw(phaseIncrement, detune, stereoSpread, unisonParts[u].sources[s].sawStackPhases,
+				                    sourceAmplitude, amplitudeIncrement, true, stereoBuffer, oscBuffer, numSamples);
+			}
 		}
 		else [[likely]] {
 			uint32_t oscSyncPosThisUnison;

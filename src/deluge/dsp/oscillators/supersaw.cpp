@@ -19,6 +19,7 @@
 #include "band_limited_saw.h"
 #include "util/fixedpoint.h"
 #include <algorithm>
+#include <cmath>
 
 // See the note in hypersaw.cpp: forward-declare just the logging hook rather than pulling in the
 // full audio_engine.h, so this oscillator stays cheap to unit-test in isolation.
@@ -62,19 +63,17 @@ constexpr int32_t kPanAtFullSpread[7] = {
 constexpr int32_t kDetuneScaleBase = 322122547;   // 0.15 in Q31 (= 3-cent step / 20-cent step)
 constexpr int32_t kDetuneScaleRange = 1825361101; // 0.85 in Q31
 
-constexpr int32_t kSupersawQ31One = 2147483647;
-
 // The seven saws are always detuned, so they sum *decorrelated*, not in phase. Decorrelated
 // summation grows as √N, not N — so each saw's gain is normalised by √7, not 7. (Dividing by 7
 // is only correct for a phase-locked stack, and made the level sag ~8 dB as the detune pulled
 // the saws apart.) kPerSawGain is that √7-normalised per-saw gain — the level a centred saw
 // contributes to one channel. Saws come from bandLimitedSawQ27, so the accumulator is Q27 × gain;
-// the shift converts back to a sample. A pure √7 normalisation level-matches the RMS to a single
-// saw but clips ~15% of samples — a decorrelated stack is peakier than one saw — so the shift
-// carries one extra bit of crest-factor headroom, landing ~5 dB under a single saw with only the
-// rare beating peak hitting the saturator.
-constexpr int32_t kPerSawGain = 811675283; // kSupersawQ31One / √7
-constexpr int32_t kAccumulatorShift = 28;
+// kAccumulatorShift converts back to a sample. A shift of 27 RMS-matches the decorrelated stack
+// to a single full-scale saw — the operating point renderHypersaw also sits at (its makeup gain
+// ramps to √7). A decorrelated stack is peakier than one saw, so beating peaks momentarily exceed
+// full scale; supersawSatI32 clamps them, exactly as the hypersaw leans on satToQ31.
+constexpr int32_t kPerSawGain = 811675283; // 2^31 / √7
+constexpr int32_t kAccumulatorShift = 27;
 
 // Scale a Q31 ratio by a Q31 amount. Widened to int64 so the product can't wrap.
 // Named distinctly from hypersaw.cpp's helpers: both files land in the same unity build.
@@ -126,18 +125,20 @@ void renderSupersaw(uint32_t phaseIncrement, int32_t detune, int32_t stereoSprea
 	int32_t amplitudeNow = amplitude;
 
 	if (stereo) {
-		// Per-saw L/R gains, Deluge pan convention: a centred saw sits at *full* level in both
-		// channels (matching how every other oscillator's centred output is staged — not a
-		// half-on-each-side law, which left the supersaw ~6 dB down), and panning only attenuates
-		// the far channel. Each saw's "full" level is the √7-normalised kPerSawGain.
+		// Per-saw L/R gains with a constant-power pan: gainL = g·√(1−pan), gainR = g·√(1+pan).
+		// A centred saw (pan 0) sits at full kPerSawGain in both channels; panning a saw boosts
+		// its near channel and fades the far one with gainL² + gainR² held constant. Because
+		// kPanAtFullSpread is symmetric (Σpan = 0), every channel's decorrelated sum-of-squares
+		// stays at 7·kPerSawGain² for *any* Stereo Spread — widening the field re-places the saws
+		// without ducking the level. (The old linear far-channel taper pinned the near channel and
+		// let the far channel — and so the per-channel RMS — sag ~2 dB at full spread.)
 		int32_t gainL[7];
 		int32_t gainR[7];
 		for (int32_t i = 0; i < 7; ++i) {
 			int32_t pan = supersawScaleQ31(kPanAtFullSpread[i], spreadNorm); // Q31 signed, -1..+1
-			int32_t panMag = pan < 0 ? -pan : pan;
-			int32_t farGain = (int32_t)(((int64_t)(kSupersawQ31One - panMag) * kPerSawGain) >> 31);
-			gainL[i] = pan <= 0 ? kPerSawGain : farGain;
-			gainR[i] = pan >= 0 ? kPerSawGain : farGain;
+			float panF = (float)pan * (1.0f / 2147483648.0f);                // -1..+1
+			gainL[i] = (int32_t)((float)kPerSawGain * std::sqrt(1.0f - panF));
+			gainR[i] = (int32_t)((float)kPerSawGain * std::sqrt(1.0f + panF));
 		}
 
 		for (int32_t i = 0; i < numSamples; ++i) {

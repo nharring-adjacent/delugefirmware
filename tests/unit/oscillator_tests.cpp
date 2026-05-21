@@ -270,6 +270,15 @@ namespace {
 struct StereoBuffer {
 	std::array<int32_t, kSamples * 2> data{};
 	int32_t* ptr() { return data.data(); }
+	void clear() { data.fill(0); }
+	// Total energy across both interleaved channels (L² + R²).
+	int64_t sumSquares() const {
+		int64_t s = 0;
+		for (auto v : data) {
+			s += ((int64_t)v * v) >> 16;
+		}
+		return s;
+	}
 	int32_t peakL() const {
 		int32_t p = 0;
 		for (int32_t i = 0; i < kSamples; ++i) {
@@ -317,6 +326,29 @@ int64_t settledMonoEnergy(int32_t detune, int32_t stereoSpread) {
 		buf.clear();
 		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false,
 		                            false, buf.ptr(), kSamples);
+		energy += buf.sumSquares();
+	}
+	return energy;
+}
+
+// Stereo counterpart of settledMonoEnergy: accumulates total energy (L² + R²) over a settled
+// window of the interleaved stereo render, used to check Stereo Spread does not change the level.
+int64_t settledStereoEnergy(int32_t detune, int32_t stereoSpread) {
+	constexpr int32_t kWarmup = 40;
+	constexpr int32_t kWindow = 60;
+	std::array<uint32_t, 7> phases{};
+	spreadSawPhases(phases);
+	StereoBuffer buf;
+	for (int32_t b = 0; b < kWarmup; ++b) {
+		buf.clear();
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false, true,
+		                            buf.ptr(), kSamples);
+	}
+	int64_t energy = 0;
+	for (int32_t b = 0; b < kWindow; ++b) {
+		buf.clear();
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false, true,
+		                            buf.ptr(), kSamples);
 		energy += buf.sumSquares();
 	}
 	return energy;
@@ -407,6 +439,20 @@ TEST(OscillatorTests, SupersawMonoRenderIgnoresStereoSpread) {
 	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x30000000, 0x40000000, phasesB.data(), INT32_MAX, 0, false, false,
 	                            fullSpread.ptr(), kSamples);
 	CHECK_EQUAL(noSpread.sumSquares(), fullSpread.sumSquares());
+}
+
+TEST(OscillatorTests, SupersawStereoSpreadKeepsLevelStable) {
+	// Stereo Spread re-places the 7 saws across the field; with the constant-power per-saw pan it
+	// must not change the overall level. The regression this guards: the old linear far-channel
+	// taper let each channel's RMS sag ~2 dB as the spread opened. Settled total energy (L² + R²)
+	// at zero spread and at full spread must stay within ~1.2× power of each other.
+	int64_t noSpread = settledStereoEnergy(0x40000000, 0);
+	int64_t fullSpread = settledStereoEnergy(0x40000000, 0x40000000);
+	CHECK(noSpread > 0);
+	CHECK(fullSpread > 0);
+	int64_t lo = std::min(noSpread, fullSpread);
+	int64_t hi = std::max(noSpread, fullSpread);
+	CHECK(hi * 5 < lo * 6); // hi / lo < 1.2
 }
 
 TEST(OscillatorTests, HypersawSpreadMakeupKeepsLevelUp) {
