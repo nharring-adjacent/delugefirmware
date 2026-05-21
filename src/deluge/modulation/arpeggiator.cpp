@@ -336,7 +336,12 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 			gateCurrentlyActive = false;
 
 			if (!(playbackHandler.isEitherClockActive()) || !settings->syncLevel) {
-				switchNoteOn(settings, instruction, false);
+				// In bakeMode (offline flatten-arp simulation) the immediate switchNoteOn() is
+				// suppressed: it would mark active_note PENDING, which the bake never clears,
+				// stalling every subsequent doTickForward(). Stepping is driven solely by ticks.
+				if (!bakeMode) {
+					switchNoteOn(settings, instruction, false);
+				}
 			}
 		}
 
@@ -1684,7 +1689,11 @@ int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnI
 		notesPlayedFromLockedRandomizer = 0;
 	}
 
-	if (handlePendingNotes(settings, instruction)) {
+	// In bakeMode (offline flatten-arp simulation) every step is consumed synchronously, so a
+	// still-PENDING active_note left by the previous step's switchNoteOn() must not
+	// short-circuit this tick — the pending carry-over only exists for the real-time async
+	// voice consumer, which the bake does not have.
+	if (!bakeMode && handlePendingNotes(settings, instruction)) {
 		ARP_PRINTLN("pending during tick forward");
 		return 0;
 	}

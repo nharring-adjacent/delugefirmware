@@ -241,6 +241,15 @@ public:
 	uint32_t gatePos = 0;
 	uint8_t lastVelocity = 0;
 
+	// When true, noteOn() only mutates the held-note set and never fires an immediate
+	// switchNoteOn(). Used by the offline "flatten arp to notes" bake (arp_flatten.cpp),
+	// which drives stepping purely through doTickForward() with playback stopped.
+	bool bakeMode = false;
+
+	// Ratchet state accessors, for the flatten-arp bake.
+	[[nodiscard]] bool isRatchetActive() const { return isRatcheting; }
+	[[nodiscard]] uint32_t getRatchetNotesCount() const { return ratchetNotesCount; }
+
 protected:
 	void calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
