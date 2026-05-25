@@ -79,10 +79,10 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = getOscInitialPhaseForZero(source->oscType) + oscRetriggerPhase;
 			if (source->oscType == OscType::HYPERSAW) {
-				// Hypersaw: all 7 saws share the retrigger phase. They stay identical (a clean
+				// Hypersaw: all 9 saws share the retrigger phase. They stay identical (a clean
 				// saw) at Spread=0 and decorrelate as Spread opens up — so they must start
 				// phase-locked, otherwise Spread=0 would comb-filter itself into a thin whistle.
-				for (int32_t i = 0; i < 7; ++i) {
+				for (int32_t i = 0; i < 9; ++i) {
 					sawStackPhases[i] = oscPos;
 				}
 			}

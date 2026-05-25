@@ -28,7 +28,7 @@
 
 namespace deluge::dsp {
 
-// PolyBLEP band-limited sawtooth, shared by the 7-saw stack oscillators (hypersaw, supersaw).
+// PolyBLEP band-limited sawtooth, shared by the saw-stack oscillators (hypersaw, supersaw).
 //
 // A naive saw (`(int32_t)phase`) aliases badly: every harmonic above Nyquist folds back into the
 // band as inharmonic noise. With seven *detuned* saws each folding a different alias set, that

@@ -30,9 +30,11 @@ need to use in the command to authenticate with the Deluge.
 `./dbt loadfw release` (Or whichever build you want to upload instead of "release".)
 
 The `loadfw` command should automatically identify the correct MIDI port, as long as you are connected directly via USB.
+If you need to troubleshoot MIDI routing on macOS, add `--verbose` to print the resolved output port, the CoreMIDI
+destination list, and per-packet send progress.
 
 The first time you run it, the command will ask you for the key code you from the Deluge menu. The code is cached in
-`.deluge_hex_key` file in the DelugeFirmware directory, if it changes delete the file to have `loadfw` ask again for the key.
+`.deluge_hex_key` file in the DelugeFirmware directory, if it changes delete the file to have `loadfw` ask again for the key. 
 
 More instructions available via:
 `./dbt loadfw -h`

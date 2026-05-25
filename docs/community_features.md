@@ -1262,12 +1262,12 @@ as an oscillator type within the subtractive engine, so it can be combined with 
       fold amount (0 = pure sine; higher folds the wave back on itself for a richer spectrum) and
       `WAVE POSITION` adds a DC offset for asymmetric folding and extra even harmonics. It rewards
       modulating the fold amount.
-    - **Hypersaw** (`HSAW`) - a band-limited seven-saw stack in the JP-8000 / Access Virus tradition.
-      `PULSE WIDTH` sets the detune spread of the stack; `WAVE POSITION` sets the mix, crossfading from
-      the lone centre saw up to the full detuned stack.
-    - **Supersaw** (`SSAW`) - a second band-limited seven-saw stack, this one with stereo placement.
-      `PULSE WIDTH` sets the per-saw detune; `WAVE POSITION` sets the stereo spread, fanning the seven
-      saws across the stereo field for a wide unison sound.
+    - **Hypersaw** (`HSAW`) - a band-limited nine-saw stack inspired by the Access Virus style.
+      `PULSE WIDTH` sets the detune spread of the stack; `Wave-index` sets density, moving from the
+      lone centre saw toward four detuned side pairs while keeping the centre saw present.
+    - **Supersaw** (`SSAW`) - a band-limited seven-saw stack inspired by the Roland style.
+      `PULSE WIDTH` sets the per-saw detune; `Wave-index` sets side mix, moving from the lone centre
+      saw toward the full six-side-saw stack while keeping the centre saw present.
   - Both saw stacks are anti-aliased (PolyBLEP), so they stay clean even at high pitch.
 
 ### 4.6 - Instrument Clip View - Kit Clip Features

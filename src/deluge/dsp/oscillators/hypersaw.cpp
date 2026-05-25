@@ -19,43 +19,74 @@
 #include "band_limited_saw.h"
 #include "util/fixedpoint.h"
 #include <algorithm>
-#include <initializer_list>
-
-#ifdef __ARM_NEON
-#include <arm_neon.h>
-#endif
+#include <cmath>
 
 // Forward-declare only the cpuDireness global and the logging hook we actually use. Including
 // the full audio_engine.h header would drag in Song / Output / scheduler_api / FatFs etc.,
-// which makes unit-testing the oscillator in isolation much harder. The mock provides
-// cpuDireness; logAudioAction is a thin no-op when DO_AUDIO_LOG is off, so the unit tests don't
-// need to link a definition (any call gets inlined away under LTO; under -Og the unresolved
-// reference would only matter if the test build set DO_AUDIO_LOG=1, which it does not).
+// which makes unit-testing the oscillator in isolation much harder.
 namespace AudioEngine {
 extern int32_t cpuDireness;
 void logAudioAction(char const* string, const char* file, int line);
 } // namespace AudioEngine
-// Match the macro form in audio_engine.h exactly so qualified callsites
-// (`AudioEngine::logAction("…")`) expand cleanly to `AudioEngine::logAudioAction(...)`.
 #define logAction(string) logAudioAction(string, __FILE__, __LINE__)
 
 namespace deluge::dsp {
 
 namespace {
 
-// Detune ratios at the param's maximum Spread, indexed by saw 0..6 (= -3, -2, -1, 0, +1, +2, +3).
-// The PHASE_WIDTH param tops out near Q31≈0.5, so these are pre-doubled relative to an honest
-// "at full Q31" table: the outermost pair reaches ±~25% when Spread is fully swept. Geometric
-// spacing keeps the comb evenly audible across the stack (vs. linear, which clusters the inner pair).
-constexpr int32_t kDetuneAtFullSpread[7] = {
-    -1073741820, // -3 → -25.0%
-    -780151200,  // -2 → -18.2%
-    -497682000,  // -1 → -11.6%
-    0,           //  0 → 0
-    497682000,   // +1 → +11.6%
-    780151200,   // +2 → +18.2%
-    1073741820,  // +3 → +25.0%
+constexpr int32_t kNumHypersawSaws = 9;
+constexpr int32_t kCentreSaw = 4;
+constexpr int32_t kQ15One = 32768;
+
+// Virus-inspired 9-saw spread table, indexed -4..+4. Values are frequency-ratio offsets in Q31,
+// landing near ±12, ±27, ±55 and ±110 cents at full PULSE WIDTH.
+constexpr int32_t kDetuneAtFullSpread[kNumHypersawSaws] = {
+    -132193000, // -4 -> -110 cents
+    -67149200,  // -3 ->  -55 cents
+    -33228200,  // -2 ->  -27 cents
+    -14832600,  // -1 ->  -12 cents
+    0,          //  0
+    14935740,   // +1 ->  +12 cents
+    33749800,   // +2 ->  +27 cents
+    69318500,   // +3 ->  +55 cents
+    140866000,  // +4 -> +110 cents
 };
+
+[[gnu::always_inline]] inline uint32_t absParam(int32_t value) {
+	if (value == INT32_MIN) {
+		return 0x80000000u;
+	}
+	return value < 0 ? (uint32_t)-value : (uint32_t)value;
+}
+
+[[gnu::always_inline]] inline int32_t paramToQ31Norm(int32_t value) {
+	uint32_t absValue = absParam(value);
+	if (absValue >= 0x40000000u) {
+		return 0x7FFFFFFF;
+	}
+	return (int32_t)(absValue << 1);
+}
+
+[[gnu::always_inline]] inline int32_t q31ToQ15(int32_t value) {
+	return std::min<int32_t>((int32_t)(((int64_t)value + 32767) >> 16), kQ15One);
+}
+
+[[gnu::always_inline]] inline int32_t smoothstepQ15(int32_t value) {
+	int32_t v2 = (int32_t)(((int64_t)value * value) >> 15);
+	int32_t v3 = (int32_t)(((int64_t)v2 * value) >> 15);
+	return std::clamp<int32_t>(3 * v2 - 2 * v3, 0, kQ15One);
+}
+
+int32_t rampSegmentQ15(int32_t value, int32_t start, int32_t end) {
+	if (value <= start) {
+		return 0;
+	}
+	if (value >= end) {
+		return kQ15One;
+	}
+	int32_t t = (int32_t)(((int64_t)(value - start) * kQ15One) / (end - start));
+	return smoothstepQ15(t);
+}
 
 // Scale a detune ratio by the spread param. Both inputs are Q31; output is Q31.
 [[gnu::always_inline]] inline int32_t scaleDetune(int32_t ratioQ31, int32_t spreadQ31) {
@@ -68,9 +99,6 @@ constexpr int32_t kDetuneAtFullSpread[7] = {
 	return phaseIncrement + (uint32_t)delta;
 }
 
-// Clamp the makeup-boosted mix back into the int32 sample range. Symmetric on purpose: a plain
-// signed_saturate to Q27 followed by <<4 would emit exactly INT32_MIN at the negative extreme,
-// which some downstream code (and the test harness's hasFinite check) treats as pathological.
 [[gnu::always_inline]] inline int32_t satToQ31(int64_t v) {
 	if (v > 2147483647) {
 		return 2147483647;
@@ -81,65 +109,86 @@ constexpr int32_t kDetuneAtFullSpread[7] = {
 	return (int32_t)v;
 }
 
+void computeWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[kNumHypersawSaws]) {
+	int32_t mixQ15 = q31ToQ15(mixNorm);
+
+	float raw[kNumHypersawSaws] = {};
+	raw[kCentreSaw] = 1.0f;
+
+	const float pair1 = rampSegmentQ15(mixQ15, 0, 8192) * (1.0f / (float)kQ15One);
+	const float pair2 = rampSegmentQ15(mixQ15, 8192, 16384) * (1.0f / (float)kQ15One);
+	const float pair3 = rampSegmentQ15(mixQ15, 16384, 24576) * (1.0f / (float)kQ15One);
+	const float pair4 = rampSegmentQ15(mixQ15, 24576, kQ15One) * (1.0f / (float)kQ15One);
+
+	raw[3] = raw[5] = pair1;
+	raw[2] = raw[6] = pair2;
+	raw[1] = raw[7] = pair3;
+	raw[0] = raw[8] = pair4;
+
+	float sum = 0.0f;
+	float sumSquares = 0.0f;
+	for (float weight : raw) {
+		sum += weight;
+		sumSquares += weight * weight;
+	}
+
+	const float coherentNorm = 1.0f / sum;
+	const float rmsNorm = 1.0f / std::sqrt(sumSquares);
+	const float spreadF = (float)spreadNorm * (1.0f / 2147483647.0f);
+	const float norm = coherentNorm + (rmsNorm - coherentNorm) * spreadF;
+
+	for (int32_t i = 0; i < kNumHypersawSaws; ++i) {
+		weightsQ15[i] = (int32_t)std::lround(raw[i] * norm * (float)kQ15One);
+	}
+}
+
+void computeDireWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[3]) {
+	const float side = smoothstepQ15(q31ToQ15(mixNorm)) * (1.0f / (float)kQ15One);
+	const float raw[3] = {side, 1.0f, side};
+	const float sum = raw[0] + raw[1] + raw[2];
+	const float sumSquares = raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2];
+	const float coherentNorm = 1.0f / sum;
+	const float rmsNorm = 1.0f / std::sqrt(sumSquares);
+	const float spreadF = (float)spreadNorm * (1.0f / 2147483647.0f);
+	const float norm = coherentNorm + (rmsNorm - coherentNorm) * spreadF;
+
+	for (int32_t i = 0; i < 3; ++i) {
+		weightsQ15[i] = (int32_t)std::lround(raw[i] * norm * (float)kQ15One);
+	}
+}
+
 } // namespace
 
 void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32_t* phases, int32_t amplitude,
                     int32_t amplitudeIncrement, bool applyAmplitude, int32_t* bufferStart, int32_t numSamples) {
 	AudioEngine::logAction("Osc:Hypersaw");
 
-	// Spread / mix are passed as signed values from the param system but are semantically unsigned magnitudes here.
-	const int32_t spreadAbs = spread < 0 ? -spread : spread;
-	const int32_t mixAbs = mix < 0 ? -mix : mix;
-
-	// CPU-dire fallback: collapse to a 3-saw core. Same phase array, just skip the inner detunes.
+	const int32_t spreadNorm = paramToQ31Norm(spread);
+	const int32_t mixNorm = paramToQ31Norm(mix);
 	const bool direMode = AudioEngine::cpuDireness >= 4;
 
-	// Per-saw phase increments — computed once per render block.
-	uint32_t perSawIncrement[7];
-	for (int32_t i = 0; i < 7; ++i) {
-		int32_t detune = scaleDetune(kDetuneAtFullSpread[i], spreadAbs);
+	uint32_t perSawIncrement[kNumHypersawSaws];
+	for (int32_t i = 0; i < kNumHypersawSaws; ++i) {
+		int32_t detune = scaleDetune(kDetuneAtFullSpread[i], spreadNorm);
 		perSawIncrement[i] = applyDetune(phaseIncrement, detune);
 	}
-
-	// Mix weights in Q15: centre gets (1 - mix), sides share mix/6 each.
-	// mixAbs tops out near 2^30, so >>15 lets mixQ15 reach the full Q15 == 1.0. (It used to be
-	// >>16, capping mixQ15 at half — which pinned the centre saw at ≥50% and left the detuned
-	// stack permanently half-drowned by one plain saw, i.e. a thin supersaw.) At full mix the
-	// centre drops out and the six detuned saws carry the sound; equal-7 blend sits ~85% up.
-	const int32_t mixQ15 = std::min<int32_t>(mixAbs >> 15, 32768); // 0..32768
-	const int32_t centreWeightQ15 = 32768 - mixQ15;                // 0..32768
-	const int32_t sideWeightQ15 = (mixQ15 + 3) / 6;                // each side saw, rounded
-	const int32_t centreWeightDireQ15 = (32768 - mixQ15);          // centre, dire path
-	const int32_t sideWeightDireQ15 = (mixQ15 + 1) / 2;            // 2 sides in dire path
-
-	// Spread-dependent makeup gain. The mix weights sum to unity, which is only the right level
-	// when the saws are phase-locked; once Spread detunes them they sum decorrelated (~1/√7 of the
-	// in-phase amplitude) and the output sags. Ramp a makeup gain from 1.0 at spread=0 (saws still
-	// coherent — leave it alone) up to √7 at full spread (fully decorrelated — restore the level).
-	const int32_t spreadNorm = (int32_t)std::min((uint32_t)spreadAbs << 1, (uint32_t)0x7FFFFFFF);
-	const int32_t makeupQ16 = 65536 + (int32_t)(((int64_t)spreadNorm * 107855) >> 31); // 1.0 → √7
 
 	int32_t amplitudeNow = amplitude;
 
 	if (direMode) {
-		// Active saws: indices 0 (-3), 3 (centre), 6 (+3) — the dire-path weights spread the mix
-		// across just those three. Shares the spread makeup gain with the full path.
+		constexpr int32_t kDireIndices[3] = {2, kCentreSaw, 6};
+		int32_t direWeightsQ15[3];
+		computeDireWeights(spreadNorm, mixNorm, direWeightsQ15);
+
 		for (int32_t i = 0; i < numSamples; ++i) {
-			phases[0] += perSawIncrement[0];
-			phases[3] += perSawIncrement[3];
-			phases[6] += perSawIncrement[6];
-
-			// Band-limited Q27 saws for the 3-saw core.
-			int32_t s0 = bandLimitedSawQ27(phases[0], perSawIncrement[0]);
-			int32_t s3 = bandLimitedSawQ27(phases[3], perSawIncrement[3]);
-			int32_t s6 = bandLimitedSawQ27(phases[6], perSawIncrement[6]);
-
-			// Q27 saw × Q15 weight, widened to int64. >>15 back to Q27, apply the spread makeup,
-			// <<4 to Q31, then saturate.
-			int64_t weighted = (((int64_t)s0 * sideWeightDireQ15) + ((int64_t)s3 * centreWeightDireQ15)
-			                    + ((int64_t)s6 * sideWeightDireQ15))
-			                   >> 15;
-			int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
+			int64_t weighted = 0;
+			for (int32_t k = 0; k < 3; ++k) {
+				const int32_t sawIndex = kDireIndices[k];
+				phases[sawIndex] += perSawIncrement[sawIndex];
+				int32_t saw = bandLimitedSawQ27(phases[sawIndex], perSawIncrement[sawIndex]);
+				weighted += (int64_t)saw * direWeightsQ15[k];
+			}
+			int32_t mixed = satToQ31((weighted >> 15) << 4);
 
 			if (applyAmplitude) {
 				amplitudeNow += amplitudeIncrement;
@@ -149,85 +198,26 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 				bufferStart[i] = mixed;
 			}
 		}
-		// Keep the inactive phases coherent so a CPU-recovery switch back to 7-saw doesn't hard-jump.
-		for (int32_t i : {1, 2, 4, 5}) {
-			phases[i] += perSawIncrement[i] * (uint32_t)numSamples;
+
+		for (int32_t i = 0; i < kNumHypersawSaws; ++i) {
+			if (i != kDireIndices[0] && i != kDireIndices[1] && i != kDireIndices[2]) {
+				phases[i] += perSawIncrement[i] * (uint32_t)numSamples;
+			}
 		}
 		return;
 	}
 
-#ifdef __ARM_NEON
-	// Vectorised saw-stack: process saws 0–3 in one 4-wide pass and saws 3–6 in a second,
-	// overlapping at index 3. Computing s3 twice (once in each pass) is cheaper than the lane
-	// shuffles that would be needed to pack {0..6, dontcare} into two non-overlapping vectors,
-	// and it keeps the per-voice sawStackPhases[7] layout intact (so supersaw's scalar path
-	// shares the same state with no migration).
-	uint32x4_t phLo = vld1q_u32(phases);                     // [ph0, ph1, ph2, ph3]
-	uint32x4_t phHi = vld1q_u32(phases + 3);                 // [ph3, ph4, ph5, ph6]
-	const uint32x4_t incLo = vld1q_u32(perSawIncrement);     // [inc0..inc3]
-	const uint32x4_t incHi = vld1q_u32(perSawIncrement + 3); // [inc3..inc6]
+	int32_t weightsQ15[kNumHypersawSaws];
+	computeWeights(spreadNorm, mixNorm, weightsQ15);
 
 	for (int32_t i = 0; i < numSamples; ++i) {
-		phLo = vaddq_u32(phLo, incLo);
-		phHi = vaddq_u32(phHi, incHi);
-
-		const int32x4_t sLo = bandLimitedSawQ27x4(phLo, incLo); // [s0, s1, s2, s3]
-		const int32x4_t sHi = bandLimitedSawQ27x4(phHi, incHi); // [s3, s4, s5, s6]
-
-		// Pull lanes out for the mix. vget*_lane is a NEON→ARM transfer (~3 cycles each on A9);
-		// 7 transfers per sample is well under the 70+ scalar-saw ops we just replaced. Keeping
-		// the mix in scalar int avoids the awkward int32×int32→int64 cross-lane math NEON wants
-		// for a Q15-weighted sum (no widening 4×4 multiply on ARMv7-A).
-		const int32_t s0 = vgetq_lane_s32(sLo, 0);
-		const int32_t s1 = vgetq_lane_s32(sLo, 1);
-		const int32_t s2 = vgetq_lane_s32(sLo, 2);
-		const int32_t s3 = vgetq_lane_s32(sLo, 3); // same as vgetq_lane_s32(sHi, 0)
-		const int32_t s4 = vgetq_lane_s32(sHi, 1);
-		const int32_t s5 = vgetq_lane_s32(sHi, 2);
-		const int32_t s6 = vgetq_lane_s32(sHi, 3);
-
-		const int32_t sides = s0 + s1 + s2 + s4 + s5 + s6;
-		const int64_t weighted = (((int64_t)s3 * centreWeightQ15) + ((int64_t)sides * sideWeightQ15)) >> 15;
-		const int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
-
-		if (applyAmplitude) {
-			amplitudeNow += amplitudeIncrement;
-			bufferStart[i] = multiply_accumulate_32x32_rshift32_rounded(bufferStart[i], mixed, amplitudeNow);
+		int64_t weighted = 0;
+		for (int32_t k = 0; k < kNumHypersawSaws; ++k) {
+			phases[k] += perSawIncrement[k];
+			int32_t saw = bandLimitedSawQ27(phases[k], perSawIncrement[k]);
+			weighted += (int64_t)saw * weightsQ15[k];
 		}
-		else {
-			bufferStart[i] = mixed;
-		}
-	}
-
-	// Write the (now-advanced) phases back. phases[3] is touched by both stores but with the same
-	// value (sLo lane 3 == sHi lane 0 by construction), so the redundancy is harmless.
-	vst1q_u32(phases, phLo);
-	vst1q_u32(phases + 3, phHi);
-}
-#else
-	for (int32_t i = 0; i < numSamples; ++i) {
-		phases[0] += perSawIncrement[0];
-		phases[1] += perSawIncrement[1];
-		phases[2] += perSawIncrement[2];
-		phases[3] += perSawIncrement[3];
-		phases[4] += perSawIncrement[4];
-		phases[5] += perSawIncrement[5];
-		phases[6] += perSawIncrement[6];
-
-		// Band-limited Q27 saws — keeps the sum of 6 sides inside int32, magnitude recovered later.
-		int32_t s0 = bandLimitedSawQ27(phases[0], perSawIncrement[0]);
-		int32_t s1 = bandLimitedSawQ27(phases[1], perSawIncrement[1]);
-		int32_t s2 = bandLimitedSawQ27(phases[2], perSawIncrement[2]);
-		int32_t s3 = bandLimitedSawQ27(phases[3], perSawIncrement[3]);
-		int32_t s4 = bandLimitedSawQ27(phases[4], perSawIncrement[4]);
-		int32_t s5 = bandLimitedSawQ27(phases[5], perSawIncrement[5]);
-		int32_t s6 = bandLimitedSawQ27(phases[6], perSawIncrement[6]);
-
-		int32_t sides = s0 + s1 + s2 + s4 + s5 + s6; // 6 × Q27, max magnitude ~6 × 2^27 = 1.5 × 2^30
-		// sides/s3 fit in int32, but × a Q15 weight reaches Q42 — widen to int64 before the >>15.
-		// >>15 lands back at Q27, then apply the spread makeup, <<4 to Q31, and saturate.
-		int64_t weighted = (((int64_t)s3 * centreWeightQ15) + ((int64_t)sides * sideWeightQ15)) >> 15;
-		int32_t mixed = satToQ31(((weighted * makeupQ16) >> 16) << 4);
+		int32_t mixed = satToQ31((weighted >> 15) << 4);
 
 		if (applyAmplitude) {
 			amplitudeNow += amplitudeIncrement;
@@ -238,6 +228,5 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 		}
 	}
 }
-#endif // __ARM_NEON
 
 } // namespace deluge::dsp

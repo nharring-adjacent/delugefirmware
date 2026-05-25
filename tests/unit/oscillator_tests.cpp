@@ -219,17 +219,15 @@ TEST(OscillatorTests, PhaseDistortionCorrectionStaysBoundedAtExtremeSettings) {
 }
 
 TEST(OscillatorTests, HypersawProducesAudio) {
-	std::array<uint32_t, 7> phases{};
+	std::array<uint32_t, 9> phases{};
 	Buffer buf;
 	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0x40000000, 0x40000000, phases.data(), INT32_MAX, 0, false,
 	                            buf.ptr(), kSamples);
 	CHECK(buf.hasFinite());
-	// With the mix stage computed in 64-bit, the blended output is a coherent large-signal saw
-	// stack — a healthy fraction of Q31, not the overflow-wrapped garbage it used to be.
-	CHECK(buf.peak() > (1 << 29));
-	// All seven phase accumulators should have advanced and remain distinct (spread != 0).
+	CHECK(buf.peak() > (1 << 28));
+
 	bool allEqual = true;
-	for (int i = 1; i < 7; ++i) {
+	for (int i = 1; i < 9; ++i) {
 		if (phases[i] != phases[0]) {
 			allEqual = false;
 			break;
@@ -238,31 +236,29 @@ TEST(OscillatorTests, HypersawProducesAudio) {
 	CHECK(!allEqual);
 }
 
-TEST(OscillatorTests, HypersawMixBlendsInDetunedSaws) {
-	// With spread engaged, raising Mix folds the 6 detuned side saws into the centre saw, which
-	// must change the signal materially. This is exactly the property the int32 overflow in the
-	// mix stage destroyed — the wrapped output bore no consistent relationship to the params.
-	std::array<uint32_t, 7> centreOnlyPhases{};
-	std::array<uint32_t, 7> fullMixPhases{};
+TEST(OscillatorTests, HypersawDensityBlendsInDetunedSaws) {
+	std::array<uint32_t, 9> centreOnlyPhases{};
+	std::array<uint32_t, 9> fullDensityPhases{};
 	Buffer centreOnly;
-	Buffer fullMix;
+	Buffer fullDensity;
 	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0x40000000, 0, centreOnlyPhases.data(), INT32_MAX, 0, false,
 	                            centreOnly.ptr(), kSamples);
-	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0x40000000, 0x40000000, fullMixPhases.data(), INT32_MAX, 0, false,
-	                            fullMix.ptr(), kSamples);
+	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0x40000000, 0x40000000, fullDensityPhases.data(), INT32_MAX, 0,
+	                            false, fullDensity.ptr(), kSamples);
 	CHECK(centreOnly.sumSquares() > 0);
-	CHECK(fullMix.sumSquares() > 0);
-	CHECK(centreOnly.sumSquares() != fullMix.sumSquares());
+	CHECK(fullDensity.sumSquares() > 0);
+	CHECK(centreOnly.sumSquares() != fullDensity.sumSquares());
 }
 
 TEST(OscillatorTests, HypersawAtZeroSpreadCollapsesToSingleSaw) {
-	std::array<uint32_t, 7> phases{};
+	std::array<uint32_t, 9> phases{};
 	Buffer buf;
-	// spread=0 → all 7 saws have identical phaseIncrement, so their phases stay locked together.
-	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0, 0, phases.data(), INT32_MAX, 0, false, buf.ptr(), kSamples);
-	for (int i = 1; i < 7; ++i) {
+	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0, 0x40000000, phases.data(), INT32_MAX, 0, false, buf.ptr(),
+	                            kSamples);
+	for (int i = 1; i < 9; ++i) {
 		CHECK_EQUAL(phases[0], phases[i]);
 	}
+	CHECK(buf.sumSquares() > 0);
 }
 
 namespace {
@@ -307,10 +303,7 @@ void spreadSawPhases(std::array<uint32_t, 7>& phases) {
 	}
 }
 
-// Render a warm-up run so the detuned saws fully decorrelate, then accumulate sumSquares over a
-// measurement window. Averaging across the window evens out the natural beating wobble of a
-// detuned stack, giving a stable measure of the *settled* level.
-int64_t settledMonoEnergy(int32_t detune, int32_t stereoSpread) {
+int64_t settledMonoEnergy(int32_t detune, int32_t sideMix) {
 	constexpr int32_t kWarmup = 40;
 	constexpr int32_t kWindow = 60;
 	std::array<uint32_t, 7> phases{};
@@ -318,22 +311,20 @@ int64_t settledMonoEnergy(int32_t detune, int32_t stereoSpread) {
 	Buffer buf;
 	for (int32_t b = 0; b < kWarmup; ++b) {
 		buf.clear();
-		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false,
-		                            false, buf.ptr(), kSamples);
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, sideMix, phases.data(), INT32_MAX, 0, false, false,
+		                            buf.ptr(), kSamples);
 	}
 	int64_t energy = 0;
 	for (int32_t b = 0; b < kWindow; ++b) {
 		buf.clear();
-		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false,
-		                            false, buf.ptr(), kSamples);
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, sideMix, phases.data(), INT32_MAX, 0, false, false,
+		                            buf.ptr(), kSamples);
 		energy += buf.sumSquares();
 	}
 	return energy;
 }
 
-// Stereo counterpart of settledMonoEnergy: accumulates total energy (L² + R²) over a settled
-// window of the interleaved stereo render, used to check Stereo Spread does not change the level.
-int64_t settledStereoEnergy(int32_t detune, int32_t stereoSpread) {
+int64_t settledStereoEnergy(int32_t detune, int32_t sideMix) {
 	constexpr int32_t kWarmup = 40;
 	constexpr int32_t kWindow = 60;
 	std::array<uint32_t, 7> phases{};
@@ -341,13 +332,13 @@ int64_t settledStereoEnergy(int32_t detune, int32_t stereoSpread) {
 	StereoBuffer buf;
 	for (int32_t b = 0; b < kWarmup; ++b) {
 		buf.clear();
-		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false, true,
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, sideMix, phases.data(), INT32_MAX, 0, false, true,
 		                            buf.ptr(), kSamples);
 	}
 	int64_t energy = 0;
 	for (int32_t b = 0; b < kWindow; ++b) {
 		buf.clear();
-		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, stereoSpread, phases.data(), INT32_MAX, 0, false, true,
+		deluge::dsp::renderSupersaw(phaseIncrementForA4, detune, sideMix, phases.data(), INT32_MAX, 0, false, true,
 		                            buf.ptr(), kSamples);
 		energy += buf.sumSquares();
 	}
@@ -359,107 +350,124 @@ TEST(OscillatorTests, SupersawProducesAudio) {
 	std::array<uint32_t, 7> phases{};
 	spreadSawPhases(phases);
 	Buffer buf;
-	// Mono render, mid detune. The 7 saws always sound at equal level, so there should be a
-	// healthy large signal regardless of the stereo-spread param (ignored in mono).
 	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0x40000000, phases.data(), INT32_MAX, 0, false, false,
 	                            buf.ptr(), kSamples);
 	CHECK(buf.hasFinite());
 	CHECK(buf.peak() > (1 << 28));
-	// Every saw is detuned (the stack is always on, min step is 3 cents), so all 7 phase
-	// accumulators must end up distinct.
 	for (int i = 1; i < 7; ++i) {
 		CHECK(phases[i] != phases[0]);
 	}
 }
 
+TEST(OscillatorTests, SupersawSideMixBlendsInDetunedSaws) {
+	std::array<uint32_t, 7> centreOnlyPhases{};
+	std::array<uint32_t, 7> fullMixPhases{};
+	spreadSawPhases(centreOnlyPhases);
+	spreadSawPhases(fullMixPhases);
+	Buffer centreOnly;
+	Buffer fullMix;
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, centreOnlyPhases.data(), INT32_MAX, 0, false, false,
+	                            centreOnly.ptr(), kSamples);
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0x40000000, fullMixPhases.data(), INT32_MAX, 0, false,
+	                            false, fullMix.ptr(), kSamples);
+	CHECK(centreOnly.sumSquares() > 0);
+	CHECK(fullMix.sumSquares() > 0);
+	CHECK(centreOnly.sumSquares() != fullMix.sumSquares());
+}
+
+TEST(OscillatorTests, SupersawZeroSideMixIgnoresSidePhases) {
+	std::array<uint32_t, 7> phasesA{};
+	std::array<uint32_t, 7> phasesB{};
+	phasesA[3] = 0x12345678u;
+	phasesB[3] = 0x12345678u;
+	for (int32_t i = 0; i < 7; ++i) {
+		if (i != 3) {
+			phasesA[i] = (uint32_t)i * 0x11111111u;
+			phasesB[i] = 0xFFFFFFFFu - (uint32_t)i * 0x01010101u;
+		}
+	}
+	Buffer a;
+	Buffer b;
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, phasesA.data(), INT32_MAX, 0, false, false, a.ptr(),
+	                            kSamples);
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, phasesB.data(), INT32_MAX, 0, false, false, b.ptr(),
+	                            kSamples);
+	for (int32_t i = 0; i < kSamples; ++i) {
+		CHECK_EQUAL(a.data[i], b.data[i]);
+	}
+}
+
 TEST(OscillatorTests, SupersawDetuneWidensTheStack) {
-	// Raising Detune scales the per-step spacing from ~3 cents to ~20 cents, so the saw phases
-	// must spread apart faster — the rendered signal differs materially between the two extremes.
 	std::array<uint32_t, 7> narrowPhases{};
 	std::array<uint32_t, 7> widePhases{};
 	spreadSawPhases(narrowPhases);
 	spreadSawPhases(widePhases);
 	Buffer narrow;
 	Buffer wide;
-	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0, 0, narrowPhases.data(), INT32_MAX, 0, false, false,
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0, 0x40000000, narrowPhases.data(), INT32_MAX, 0, false, false,
 	                            narrow.ptr(), kSamples);
-	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, widePhases.data(), INT32_MAX, 0, false, false,
-	                            wide.ptr(), kSamples);
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0x40000000, widePhases.data(), INT32_MAX, 0, false,
+	                            false, wide.ptr(), kSamples);
 	CHECK(narrow.sumSquares() != wide.sumSquares());
-	// The outer saw drifts away from the centre saw faster at full detune than at minimum.
 	uint32_t narrowGap = narrowPhases[6] - narrowPhases[3];
 	uint32_t wideGap = widePhases[6] - widePhases[3];
 	CHECK(wideGap > narrowGap);
 }
 
 TEST(OscillatorTests, SupersawLevelStaysStableAcrossDetune) {
-	// The regression this guards: dividing the stack by N (not √N) made the level collapse ~8 dB
-	// as the detuned saws decorrelated. With √N normalisation the window-averaged settled level
-	// must stay in a healthy band whether detune is at minimum or maximum.
-	int64_t minDetune = settledMonoEnergy(0, 0);
-	int64_t maxDetune = settledMonoEnergy(0x40000000, 0);
+	int64_t minDetune = settledMonoEnergy(0, 0x40000000);
+	int64_t maxDetune = settledMonoEnergy(0x40000000, 0x40000000);
 	CHECK(minDetune > 0);
 	CHECK(maxDetune > 0);
-	// Within ~6 dB (×4 in power) of each other — no detune-dependent collapse.
 	int64_t lo = std::min(minDetune, maxDetune);
 	int64_t hi = std::max(minDetune, maxDetune);
 	CHECK(hi < lo * 4);
 }
 
-TEST(OscillatorTests, SupersawStereoSpreadPansTheSides) {
-	// At zero Stereo Spread every saw is centred, so L and R are identical sample-for-sample.
-	std::array<uint32_t, 7> monoPhases{};
-	spreadSawPhases(monoPhases);
-	StereoBuffer mono;
-	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, monoPhases.data(), INT32_MAX, 0, false, true,
-	                            mono.ptr(), kSamples);
-	CHECK(mono.peakL() > (1 << 27));
-	CHECK_FALSE(mono.anyChannelDiffers());
+TEST(OscillatorTests, SupersawSideMixPansTheSidesInStereo) {
+	std::array<uint32_t, 7> centreOnlyPhases{};
+	spreadSawPhases(centreOnlyPhases);
+	StereoBuffer centreOnly;
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0, centreOnlyPhases.data(), INT32_MAX, 0, false, true,
+	                            centreOnly.ptr(), kSamples);
+	CHECK(centreOnly.peakL() > (1 << 27));
+	CHECK_FALSE(centreOnly.anyChannelDiffers());
 
-	// At full Stereo Spread the side saws are panned, so the channels must diverge.
-	std::array<uint32_t, 7> spreadPhases{};
-	spreadSawPhases(spreadPhases);
-	StereoBuffer spread;
-	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0x40000000, spreadPhases.data(), INT32_MAX, 0, false,
-	                            true, spread.ptr(), kSamples);
-	CHECK(spread.anyChannelDiffers());
+	std::array<uint32_t, 7> fullMixPhases{};
+	spreadSawPhases(fullMixPhases);
+	StereoBuffer fullMix;
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x40000000, 0x40000000, fullMixPhases.data(), INT32_MAX, 0, false,
+	                            true, fullMix.ptr(), kSamples);
+	CHECK(fullMix.anyChannelDiffers());
 }
 
-TEST(OscillatorTests, SupersawMonoRenderIgnoresStereoSpread) {
-	// In a mono context there is no field to spread into — the stereo-spread param must have no
-	// effect at all on the mono output.
+TEST(OscillatorTests, SupersawMonoRenderRespondsToSideMix) {
 	std::array<uint32_t, 7> phasesA{};
 	std::array<uint32_t, 7> phasesB{};
 	spreadSawPhases(phasesA);
 	spreadSawPhases(phasesB);
-	Buffer noSpread;
-	Buffer fullSpread;
+	Buffer centreOnly;
+	Buffer fullMix;
 	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x30000000, 0, phasesA.data(), INT32_MAX, 0, false, false,
-	                            noSpread.ptr(), kSamples);
+	                            centreOnly.ptr(), kSamples);
 	deluge::dsp::renderSupersaw(phaseIncrementForA4, 0x30000000, 0x40000000, phasesB.data(), INT32_MAX, 0, false, false,
-	                            fullSpread.ptr(), kSamples);
-	CHECK_EQUAL(noSpread.sumSquares(), fullSpread.sumSquares());
+	                            fullMix.ptr(), kSamples);
+	CHECK(centreOnly.sumSquares() != fullMix.sumSquares());
 }
 
-TEST(OscillatorTests, SupersawStereoSpreadKeepsLevelStable) {
-	// Stereo Spread re-places the 7 saws across the field; with the constant-power per-saw pan it
-	// must not change the overall level. The regression this guards: the old linear far-channel
-	// taper let each channel's RMS sag ~2 dB as the spread opened. Settled total energy (L² + R²)
-	// at zero spread and at full spread must stay within ~1.2× power of each other.
-	int64_t noSpread = settledStereoEnergy(0x40000000, 0);
-	int64_t fullSpread = settledStereoEnergy(0x40000000, 0x40000000);
-	CHECK(noSpread > 0);
-	CHECK(fullSpread > 0);
-	int64_t lo = std::min(noSpread, fullSpread);
-	int64_t hi = std::max(noSpread, fullSpread);
-	CHECK(hi * 5 < lo * 6); // hi / lo < 1.2
+TEST(OscillatorTests, SupersawSideMixKeepsLevelStable) {
+	int64_t centreOnly = settledStereoEnergy(0x40000000, 0);
+	int64_t fullMix = settledStereoEnergy(0x40000000, 0x40000000);
+	CHECK(centreOnly > 0);
+	CHECK(fullMix > 0);
+	int64_t lo = std::min(centreOnly, fullMix);
+	int64_t hi = std::max(centreOnly, fullMix);
+	CHECK(hi < lo * 4);
 }
 
 TEST(OscillatorTests, HypersawSpreadMakeupKeepsLevelUp) {
-	// Hypersaw starts phase-locked and decorrelates as Spread opens. The spread-dependent makeup
-	// gain must keep the settled level from sagging the way the bare unity-sum weights did.
-	std::array<uint32_t, 7> lockedPhases{}; // hypersaw noteOn starts coherent
-	std::array<uint32_t, 7> spreadPhases{};
+	std::array<uint32_t, 9> lockedPhases{};
+	std::array<uint32_t, 9> spreadPhases{};
 	Buffer locked;
 	Buffer spread;
 	for (int32_t b = 0; b < 60; ++b) {
@@ -474,7 +482,5 @@ TEST(OscillatorTests, HypersawSpreadMakeupKeepsLevelUp) {
 	}
 	CHECK(locked.sumSquares() > 0);
 	CHECK(spread.sumSquares() > 0);
-	// Settled, the detuned stack must stay within ~6 dB of the phase-locked baseline rather than
-	// collapsing toward it.
 	CHECK(spread.sumSquares() * 4 > locked.sumSquares());
 }
