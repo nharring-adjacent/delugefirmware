@@ -1,7 +1,7 @@
 # 04 — Filters & FX
 
-> Part of the [Synth Rebuild Plan](README.md). Prev: [03 Oscillators & Sound Sources](03-oscillators-and-sound-sources.md) · Next: [05 Performance UX](05-performance-ux-7segment-grid.md)
-> Siblings: [01 Platform Constraints](01-platform-constraints.md) · [02 Voice & Modulation](02-voice-and-modulation-architecture.md) · [07 Modulation Sources Detail](07-modulation-sources-detail.md)
+> Part of the [Synth Rebuild Plan](README.md). Prev: [03 Sound-Source Library](03-sound-source-library.md) · Next: [05 Performance UX](05-performance-ux-7seg.md)
+> Siblings: [01 Platform Constraints](01-platform-constraints.md) · [02 Voice & Modulation](02-voice-and-modulation-architecture.md) · [06 Programming Surface](06-programming-surface-sysex-osc.md)
 
 The filter and FX sections are where a virtual-analog *sounds* like an instrument rather than a wave generator. The good news, verified against the source: the Deluge filter section is **already richer than the Virus on filter *types*** — two generic per-voice slots, a Moog ladder (12/24 dB + drive), a TPT/ZDF state-variable morph filter, an HP ladder, **plus comb, formant, and phaser as first-class voice filter modes** (`model/mod_controllable/filters/filter_config.h:25-40`). What it lacks is the Virus's *ergonomics around* two filters: a balance/crossfade, true symmetric F1/F2, a 4th routing (Split), an independent saturation stage, and clean self-oscillation. So this doc is mostly about **routing, balance, and exposure** of DSP we already own, not writing new filters.
 
@@ -47,7 +47,7 @@ enum class FilterMode {
 };
 ```
 
-> **Load-bearing ordering:** the comment at `filter_config.h:22-24` warns the order is significant — *ladders must be first and contiguous* (the `isLadder()` check is a range test), and FORMANT/PHASER sit at fixed enum positions for patch compatibility. **Any new mode must append safely or carry a migration** (see [06 Preset IO](06-preset-io-and-compatibility.md)).
+> **Load-bearing ordering:** the comment at `filter_config.h:22-24` warns the order is significant — *ladders must be first and contiguous* (the `isLadder()` check is a range test), and FORMANT/PHASER sit at fixed enum positions for patch compatibility. **Any new mode must append safely or carry a migration** (see [06 Preset IO](06-programming-surface-sysex-osc.md)).
 
 ### The two slots (and the asymmetry)
 
@@ -149,7 +149,7 @@ Rename the conceptual **LPF/HPF slots → F1/F2**, each hosting any `FilterMode`
                 └──────────┘    / split / morph)
 ```
 
-- **Routing** extends `FilterRoute` to `{ F1_TO_F2, F2_TO_F1, PARALLEL, SPLIT }` — rename HIGH_TO_LOW/LOW_TO_HIGH to slot-relative names with a value-preserving migration so existing presets keep their exact sound ([06](06-preset-io-and-compatibility.md)). Optionally a continuous serial↔parallel morph covers the Virus "Serial 6" feel.
+- **Routing** extends `FilterRoute` to `{ F1_TO_F2, F2_TO_F1, PARALLEL, SPLIT }` — rename HIGH_TO_LOW/LOW_TO_HIGH to slot-relative names with a value-preserving migration so existing presets keep their exact sound ([06](06-programming-surface-sysex-osc.md)). Optionally a continuous serial↔parallel morph covers the Virus "Serial 6" feel.
 - **Balance** (`FILTER_BALANCE`, patchable): crossfade F1↔F2 in PARALLEL/SPLIT; in serial it blends post-F2 vs post-F1. Replaces the fixed 50/50 add at `filter_set.cpp:130`.
 - **Saturation** (`FILTER_SAT` + curve enum, patchable): a *single, type-independent* shaper after the routing, reusing `dsp/saturation.h` + the distortion curves. This is the Virus saturation stage; it works for any filter type, unlike today's ladder-only drive.
 
@@ -215,7 +215,7 @@ For a **focused performance synth** (not a multitimbral groovebox), the simplest
 
 ### 4.3 Fixed insert order (and the one place to make it flexible)
 
-Propose a **fixed, legible insert order** rather than a free routing matrix — a matrix is unreadable on 4 digits ([05](05-performance-ux-7segment-grid.md)):
+Propose a **fixed, legible insert order** rather than a free routing matrix — a matrix is unreadable on 4 digits ([05](05-performance-ux-7seg.md)):
 
 ```
 osc/voice → [pre-filter drive/fold] → FILTERS (+ saturation) → EQ → distortion/character → mod-fx → stutter → delay → (send) → MASTER reverb + comp → out
@@ -254,10 +254,10 @@ The single useful flexibility: a **pre/post-filter switch for distortion/fold** 
 
 ## 5. Open questions for later docs
 
-- **Serialization:** renaming `FilterRoute` members (→ F1/F2-relative + SPLIT) and appending any new mode/saturation-curve enums touch preset compatibility — needs a value-preserving migration map in [06 Preset IO](06-preset-io-and-compatibility.md). The `FilterMode` contiguity constraint (ladders first; FORMANT/PHASER fixed positions, `filter_config.h:22-24`) must be preserved.
+- **Serialization:** renaming `FilterRoute` members (→ F1/F2-relative + SPLIT) and appending any new mode/saturation-curve enums touch preset compatibility — needs a value-preserving migration map in [06 Preset IO](06-programming-surface-sysex-osc.md). The `FilterMode` contiguity constraint (ladders first; FORMANT/PHASER fixed positions, `filter_config.h:22-24`) must be preserved.
 - **Param IDs:** new params (`FILTER_BALANCE`, per-slot level, `FILTER_SAT` + curve, `*_KEY_TRACK`, Cutoff Link, self-osc toggle, distortion pre/post bit, reverb send) must be allocated and frozen in the Phase 0 inventory ([08 Roadmap](08-roadmap-and-phasing.md)).
 - **Dispatch refactor:** whether to collapse the 8 hand-maintained render sites into one slot-render path (vtable/visitor) — perf vs maintainability trade-off ([codebase-03 §5](research/codebase-03-filters.md)).
-- **UX:** how filter balance, F1/F2 mode select, saturation, and Split map onto gold-knob twists + the pad grid is owned by [05 Performance UX](05-performance-ux-7segment-grid.md).
+- **UX:** how filter balance, F1/F2 mode select, saturation, and Split map onto gold-knob twists + the pad grid is owned by [05 Performance UX](05-performance-ux-7seg.md).
 - **Phasing:** balance + saturation + Split + key-follow are a natural early phase (high reuse, low risk); symmetric-comb (SDRAM), self-oscillation, and the vocoder are a later, CPU/RAM-gated phase ([08 Roadmap](08-roadmap-and-phasing.md)).
 
 ---
@@ -270,4 +270,4 @@ The single useful flexibility: a **pre/post-filter switch for distortion/fold** 
 
 ---
 
-*Next: [05 — Performance UX on 7-segment + grid](05-performance-ux-7segment-grid.md)*
+*Next: [05 — Performance UX on 7-segment + grid](05-performance-ux-7seg.md)*
