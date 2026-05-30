@@ -53,6 +53,7 @@ whole plan.)*
 | [`07-groovebox-removal-and-repurposing.md`](07-groovebox-removal-and-repurposing.md) | Dependency map: what to strip, what to repurpose |
 | [`08-roadmap-and-phasing.md`](08-roadmap-and-phasing.md) | Milestones, sequencing, risk |
 | [`09-consistency-review.md`](09-consistency-review.md) | Cross-doc reconciliation, factual check vs the codebase, gaps the roadmap must own |
+| [`decisions.md`](decisions.md) | Architecture Decision Records (ADRs) — ratified design decisions; overrides any doc it conflicts with |
 | [`research/`](research/) | Raw recon briefs (7 codebase + 6 external DSP/synth research) feeding the above |
 
 All ten plan docs (00–09) are **drafted**. The 13 research briefs in [`research/`](research/) are the
@@ -74,7 +75,7 @@ external DSP/synth architecture.
 | Patch sources | 15 (`kNumPatchSources`) | + 8 macros + 2 animate, stay < 32 bitmask (doc 02) |
 | Expression dims | `kNumExpressionDimensions = 3` | MPE X/Y/Z first-class sources (doc 02) |
 | Audio format | 44.1 kHz, Q1.31, ≤128-sample adaptive blocks | the iron render contract (doc 01) |
-| Param ID type | `ParamType = uint8_t` (<256) | audit uint8→uint16 near ~230 IDs (doc 02/06) |
+| Param ID type | `ParamType` → **`uint16_t`** | **DECIDED** ([ADR-002](decisions.md)): widen early; string-keyed presets keep it format-safe |
 
 ---
 
@@ -85,3 +86,4 @@ external DSP/synth architecture.
 3. **05 (performance UX)** is the differentiator given the 7-seg hardware.
 4. **07 (groovebox removal)** and **08 (roadmap)** make it buildable.
 5. **09 (consistency review)** is the tie-breaker when two docs disagree.
+6. **[`decisions.md`](decisions.md)** records ratified architecture decisions (ADRs) — it overrides any doc it conflicts with. Currently: **ADR-001** (extend `OscType`, no `SourceModel`) and **ADR-002** (`ParamType`→`uint16_t`).

@@ -35,6 +35,11 @@ Cost classes are hypotheses until the P0 profiling harness ([08](08-roadmap-and-
 
 ## The structural decision: flat `OscType` vs. a "macro-oscillator" Source kind
 
+> **Ratified ([ADR-001](decisions.md)):** the slot model tag is `OscType`, extended in place — there is
+> **no** separate `SourceModel` type. [Doc 02 §2.2](02-voice-and-modulation-architecture.md) uses this same
+> approach. Both tiers below are `OscType` values. (`OscType` is its own `uint8_t` enum, separate from the
+> `ParamType` budget — which itself widens to `uint16_t` per [ADR-002](decisions.md).)
+
 We cannot put 60+ models into a flat `OscType` enum on a 4-digit 7-segment display — the menu would be unusable, and every type needs a ≤4-char 7-seg name ([codebase-02](research/codebase-02-oscillators.md) §10). The plan uses **two tiers**:
 
 - **Tier 1 — first-class `OscType` entries** for the bread-and-butter models a player reaches for constantly (the existing VA/wavetable/sample/CZ/supersaw set, plus hard-sync and sub). One enum value, one render arm, direct menu entry.

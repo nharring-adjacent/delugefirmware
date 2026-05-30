@@ -146,6 +146,10 @@ The **string mapping** (`param.cpp`) is the backbone we reuse:
 > by SysEx and OSC alike.** No new ID space is introduced; the table already round-trips
 > presets and has a built-in self-consistency check (`param.cpp:732-741` round-trips every
 > name through `fileStringToParamConst`).
+>
+> **`ParamType` widening ([ADR-002](decisions.md)):** the in-memory param index grows from `uint8_t` to
+> `uint16_t` to hold doc 03's breadth. Because addressing here is by **file-string**, the SysEx/OSC wire
+> format and on-card presets are **unaffected** — the widening is purely internal.
 
 ---
 

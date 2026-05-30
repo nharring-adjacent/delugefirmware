@@ -77,7 +77,7 @@ one per (unison × osc) (codebase-01 §1, `voice_unison_part_source.h:36`).
 | LFOs | `kNumLFOs` / `LFO_COUNT` | **2 per scope / 4** | 2 global + 2 local (codebase-04 §3) |
 | Patch cables | `kMaxNumPatchCables` | **32** | `kNumUnsignedIntegersToRepPatchCables=1`×32 (codebase-04 §1) |
 | Patch sources | `kNumPatchSources` | **15** | bitmask `Destination::sources` is one `uint32_t` (codebase-04 §2) |
-| Param IDs | `ParamType` | **`uint8_t`** | total patched+unpatched+static+placeholder must stay < 256 (codebase-04 §8) |
+| Param IDs | `ParamType` | **`uint8_t` → `uint16_t`** | **DECIDED ([ADR-002](decisions.md)):** widen to `uint16_t` — the ~190-of-256 space can't hold doc 03's breadth (§4.3). Preset/SysEx-safe (string-keyed). |
 | Expression dims | `kNumExpressionDimensions` | **3** | MPE X/Y/Z (codebase-04 §6) |
 
 > **Key insight (codebase-01 §2, §6):** bumping `kNumVoicesStatic` linearly multiplies a large static
@@ -118,34 +118,35 @@ exactly two. That assumption is the real work.
 ### 2.2 The model-tagged source slot (Iridium's pluggable-model idea)
 
 Generalize `Source` from "an `OscType`" into a **model-tagged slot** behind one uniform interface
-(external-02 §3,5 — *the single most important borrow*). Today `OscType` already mixes true models:
-`SINE, TRIANGLE, SQUARE, ANALOG_SQUARE, SAW, ANALOG_SAW_2, WAVETABLE, SAMPLE, INPUT_*, DX7, SUPERSAW,
-HYPERSAW, DX7_2` (codebase-01 §3). Formalize this so each slot picks a **model** and exposes a **small,
-model-specific param set** rendered through the same `renderBasicSource` dispatch:
+(external-02 §3,5 — *the single most important borrow*). **Decision ([ADR-001](decisions.md)): the slot's
+model tag stays `OscType` — we *extend* the existing enum, we do not add a parallel `SourceModel` type.**
+`OscType` is already threaded through dozens of sites (render dispatch, serialization strings, menus,
+ringmod ordering) and is the term synth players expect; a second enum would duplicate all of that for no
+user-visible gain. Today `OscType` (`definitions_cxx.hpp:367`) is exactly `SINE, TRIANGLE, SQUARE,
+ANALOG_SQUARE, SAW, ANALOG_SAW_2, PHASE_DISTORTION, WAVEFOLDER, WAVETABLE, HYPERSAW, SUPERSAW, SAMPLE, DX7,
+INPUT_L, INPUT_R, INPUT_STEREO` (codebase-01 §3) — already a mix of true models. We formalize the slot so
+each one picks an `OscType` and exposes a **small, model-specific param set** rendered through the same
+`renderBasicSource` dispatch.
 
-```
-enum class SourceModel : uint8_t {   // supersedes/wraps OscType
-  VA,            // band-limited saw/sq/tri/pulse + a continuous SHAPE morph (Peak idea, ext-02 §2)
-  Wavetable,     // mip-mapped table scan; modulatable WAVE_INDEX
-  WaveScan,      // per-patch list of up to 8 single-cycle waves, one SCAN macro (Hydrasynth, ext-02 §1)
-  Supersaw,      // existing JP-8000 stack (7-saw internal spread)
-  PhaseDistort,  // existing CZ engine
-  FM_Operator,   // a sine/wavetable operator in the per-voice FM graph (§2.3)
-  DX7,           // the 6-op engine as ONE slot model (§2.4)
-  Granular,      // existing dsp/granular over a sample
-  Sample,        // existing VoiceSample + TimeStretcher
-  Karplus,       // existing KS / resonator (doc 03)
-  Noise,         // see §2.6
-  Input,         // live audio as a source (vocoder/processing)
-  None,          // disabled — slot 3 default; ~free in render
-};
-```
+The model catalogue and *how it scales without exploding a 4-digit menu* live in
+[doc 03](03-sound-source-library.md), which uses a **two-tier** scheme over the same `OscType`:
+
+- **Tier 1 — first-class `OscType` entries** for the everyday palette: the list above, plus appended
+  `NOISE` and `NONE` (disabled slot — slot 3's default; ~free in `renderBasicSource`), a hard-sync flag,
+  and the sub. One enum value, one render arm, a direct menu entry.
+- **Tier 2 — a few *macro* `OscType` values** (`MACRO`/`RESONATOR`/`PHYSICAL`) that each own a
+  `czShape`-style **model sub-selector** plus three normalized macros (Harmonics/Timbre/Morph). This is how
+  the dozens of Mutable-port and exotic models land behind one menu entry — Plaits' own UX.
+
+So "add a model" means **append an `OscType`** (Tier 1) or **register a sub-model under a macro `OscType`**
+(Tier 2) — the recipe in [doc 03](03-sound-source-library.md). `OscType` is its own `uint8_t` enum (~16
+values today; dozens is fine) and does **not** share the `ParamType` budget of §4.3.
 
 Each model declares a **CPU cost class** (cheap/moderate/heavy/solo-ish, [doc 01](01-platform-constraints.md)
 §4); the per-voice render sums declared costs and `cpuDireness` does the rest. The 7-seg UX
 ([doc 05](05-performance-ux-7seg.md)) recolours the encoder LEDs per model — "the encoders' meanings
-change with the chosen model" (external-02 §3). Doc 03 owns the model catalogue; this doc only fixes the
-**slot contract**: `{ SourceModel model; int32_t transpose, cents; small param block; mix level; pan; }`.
+change with the chosen model" (external-02 §3). This doc only fixes the
+**slot contract**: `{ OscType model; int32_t transpose, cents; small param block; mix level; pan; }`.
 
 ### 2.3 Breaking the "exactly 2 sources" ring/FM assumption — explicit mix/route graph
 
@@ -188,7 +189,7 @@ and the existing PM/ring math, just driven by an explicit table instead of a 3-w
 ### 2.4 The 6-op DX7 engine's role
 
 The DX7 engine (`dsp/dx/`, `DX7Voice`/`DxPatch`, already integrated, codebase-01 §3) stays as a **slot
-model** (`SourceModel::DX7`), not as a parallel synth mode. Rationale:
+model** (`OscType::DX7`), not as a parallel synth mode. Rationale:
 
 - It is *already* per-`VoiceUnisonPartSource` state (`DX7Voice* dxVoice`), so it composes with unison
   and the voice pool for free.
@@ -216,7 +217,7 @@ implementation choices:
 
 - **Noise:** white generator + **COLOR** tilt control (dark→bright one-pole tilt = cheap filtered
   noise, external-01 §2), own level into the mix bus. Expose as both a mix-bus block *and* a
-  `SourceModel::Noise` so it can occupy a full slot when used as an excitation source for Karplus /
+  `OscType::NOISE` so it can occupy a full slot when used as an excitation source for Karplus /
   modal (doc 03).
 - **Ring mod:** generalize the existing RINGMOD multiply into the **ring block** (§2.3): `RING_AB`
   (Virus parity) plus optional `RING_BC` with three slots. Level-balanced into the mix (external-01
@@ -349,10 +350,15 @@ GLOBAL_NONE`. New oscillator-model params (wave index, scan, density/spread, gra
 level, noise color, saturation amount) each become a **new `Local` entry placed in the correct
 combination block** (`FIRST_LOCAL_NON_VOLUME` / `_HYBRID` / `_EXP`) and reflected in `Patcher::Config`
 boundaries + display names + serialization (heed the *"ANY TIME YOU UPDATE THIS LIST"* notes,
-`param.h:130,175`). **The hard cap:** `ParamType` is `uint8_t`; total patched+unpatched+static+
-placeholder must stay < 256, and the space already runs to ~190+ (codebase-04 §8). A full Virus-Ti
-destination set risks forcing `ParamType → uint16_t` — a wide-ranging audit. **Budget the uint8 →
-uint16 migration as an explicit roadmap item** triggered when the count approaches ~230.
+`param.h:130,175`). **The cap — and the decision:** `ParamType` is `uint8_t` today; total
+patched+unpatched+static+placeholder must stay < 256, and the space already runs to ~190+ (codebase-04 §8)
+— doc 03's breadth (new oscillator-model params + filter-model params + FX-as-destination) would blow it.
+**Decided ([ADR-002](decisions.md)): widen `ParamType` to `uint16_t`. Mandatory and scheduled early
+([doc 08](08-roadmap-and-phasing.md) Phase 1), *before* the breadth lands — not deferred to a ~230
+threshold.** The migration is a fair amount of work (every `ParamType`-typed array, `switch`, and binary
+packer) but **not a preset/SysEx break**: presets and the SysEx/OSC surface address params by *file-string*,
+not raw index ([doc 06 §1.3](06-programming-surface-sysex-osc.md)), so on-disk and on-wire formats are
+insulated. It is an internal-representation change.
 
 Make **FX and (kept) arp params destinations too** (Hydrasynth routes ~191 dests incl. FX/arp,
 ext-02 §1) — most already exist as `UnpatchedGlobal`/`UnpatchedShared` params (codebase-04 §5).
@@ -478,11 +484,12 @@ constexpr int kNumSources = 3;          // was 2  (§2.1)
 constexpr int kNumMacros  = 8;          // new    (§5.3)
 constexpr int kNumAnimate = 2;          // new    (§5.3)
 constexpr int kMaxNumPatchCables = 64;  // kNumUnsignedIntegersToRepPatchCables=2  (§4.5)
+using ParamType = uint16_t;             // was uint8_t — DECIDED (ADR-002, §4.3)
 // kNumEnvelopes=4, kNumLFOs/global+local, kMaxNumVoicesUnison=8, kNumVoicesStatic=24 unchanged for v1
 
 // ---- per-source slot (Sound config; one per source) ----
 struct SourceSlot {
-  SourceModel model;            // §2.2
+  OscType model;                // §2.2 (extended OscType, NOT a new enum — ADR-001)
   int32_t transpose, cents;
   int32_t mixLevel, pan;        // → MIX BUS  (patchable: Local linear/hybrid)
   ModelParams params;           // small model-specific block (doc 03)
@@ -534,7 +541,8 @@ LFO      localLFOs[/* local count */];        // per-voice state ×24 — the ex
 5. **Mutators in v1 or v2?** Sync/PWM currently implicit; mutators are the clean home (§2.3). Likely
    **v2** to keep Phase-1 scope bounded.
 6. **Matrix UI:** flat 64-row browser is the long pole on a 7-seg unit (§4.5; [doc 05](05-performance-ux-7seg.md)).
-7. **`ParamType` uint8 → uint16:** trigger the audit when destination count nears ~230 (§4.3).
+7. **`ParamType` uint8 → uint16: DECIDED ([ADR-002](decisions.md))** — mandatory, done early in Phase 1
+   before the destination breadth lands; insulated from presets/SysEx by file-string addressing (§4.3).
 8. **Local-LFO count vs 32-source bitmask:** adding local LFOs as sources is what forces `uint64_t`
    masks; prefer more *global* LFOs first; budget the widening explicitly (§4.2, §5.1).
 9. **Multitimbral?** Out of scope per [doc 00](00-vision-and-scope.md) — one deep patch, all 24 voices.

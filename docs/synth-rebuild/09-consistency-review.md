@@ -13,6 +13,22 @@
 
 ---
 
+## Decisions ratified (2026-05-30)
+
+Two of the open items below have since been **decided** (see [decisions.md](decisions.md)); this review is
+otherwise preserved as the historical snapshot that prompted them.
+
+- **[ADR-001](decisions.md) — model tag = extend `OscType`, no `SourceModel`.** Closes **A2, A3, A10, B1**.
+  Doc 02 §2.2 and doc 03's "structural decision" now both state the `OscType`-extension approach.
+- **[ADR-002](decisions.md) — widen `ParamType` to `uint16_t`** (mandatory, early Phase 1; preset/SysEx-safe
+  via file-string addressing). Closes **B3** and the **C2** headroom concern; see §D's updated status line.
+- (Already fixed in commit `3236e10f`: **A9 / A0b** — doc 04's broken cross-links.)
+
+Still open after these: **A4** (canonical model count), **A5** (`SynthMode::FM` retirement wording),
+**A6** (32-vs-64 cable messaging), **B12** (mutators v1-vs-v2 timing), and the remaining §B roadmap items.
+
+---
+
 ## A. Contradictions between docs
 
 Severity: 🔴 = real conflict a reader will trip on; 🟡 = wording drift / soft inconsistency.
@@ -292,10 +308,10 @@ song/arranger, kits/drums, audio tracks/clips, sampling-as-DAW, stem export). Tw
 > boots and plays.
 >
 > **Status & risks.** Foundations (00, 01, 08) are solid and internally consistent; the heart docs
-> (02, 03) are deep. Watch the **`ParamType` uint8 (256-ID) and 32-source bitmask ceilings** (the
-> destination space is already ~190+), the **`sizeof(Voice)` cost of the 3rd slot ×24**, and the
-> **`SourceModel`-vs-`OscType` identity** decision — all flagged for the roadmap in this review
-> ([09](09-consistency-review.md)).
+> (02, 03) are deep. Two former blockers are now **decided** ([decisions.md](decisions.md)): the
+> **`ParamType`→`uint16` widening** (mandatory, early Phase 1) and the **`OscType`-vs-`SourceModel`
+> identity** (extend `OscType`). Remaining watch-items: the **32-source bitmask ceiling** and the
+> **`sizeof(Voice)` cost of the 3rd slot ×24** (both gate-on-measurement in Phase 1).
 
 ---
 

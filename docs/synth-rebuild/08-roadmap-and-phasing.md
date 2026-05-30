@@ -30,10 +30,12 @@
   unreachable but code still compiles. Validates doc 07's coupling analysis.
 
 ### Phase 1 — Voice & modulation architecture (doc 02)
-- Decide and implement sources-per-voice (keep `kNumSources=2`, or extend to 3 — see doc 02 open
-  questions), sub/noise/ring, and FM topology.
-- Expand the **mod matrix** (more cables/slots), **LFOs** (beyond `kNumLFOs=2`), keep 4 envelopes,
-  add **macros** and solidify **MPE/expression** (`kNumExpressionDimensions=3`).
+- **Ratified decisions to land first ([decisions.md](decisions.md)):** **(ADR-002)** widen `ParamType`
+  `uint8_t → uint16_t` **before** adding any new params — mandatory, insulated from presets/SysEx by
+  file-string addressing; **(ADR-001)** the slot model tag = extend `OscType` (no `SourceModel`).
+- Extend `kNumSources` 2→3 (3-vs-4 still open, doc 02 §7.3), sub/noise/ring, and FM topology.
+- Expand the **mod matrix** (32→64 cables as cheap headroom), **LFOs** (beyond `kNumLFOs=2`), keep 4
+  envelopes, add **macros**, and solidify **MPE/expression** (`kNumExpressionDimensions=3`).
 - **Done when:** the deepened voice/mod engine is patchable end-to-end and presets round-trip.
 
 ### Phase 2 — Sound-source library, Wave 1 (cheap/moderate, high impact)
@@ -90,6 +92,7 @@
 | Heavy models (additive/modal/granular) blow the CPU budget | High | Cost classes + floating polyphony + 2× oversampling only where needed (doc 01 §4) |
 | 4-digit UX can't expose enough params legibly | Medium | Pad colour/intensity/blink scheme + macros + editor offload (doc 05) |
 | Preset format churn breaks patches | Medium | Versioned serializer from Phase 1 |
+| `ParamType`→uint16 migration ([ADR-002](decisions.md)) | Low–Med | Mechanical but bounded; presets/SysEx are file-string-keyed, so no format break (doc 06 §1.3) |
 | License/provenance of ported DSP | Low | Track per-model license in doc 03; prefer MIT/GPL-compatible sources |
 
 ## What "comparable to a Virus Ti 2" means at the end
