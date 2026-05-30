@@ -294,7 +294,7 @@ per-voice footprints than cheap VA. Two designs:
 
 - **One global pool (status quo, recommended for v1).** Simplest; the priority-rating stealer and
   `cpuDireness` already arbitrate fairly. A single `Voice` object is **model-agnostic** (it dispatches
-  on `SourceModel` inside `renderBasicSource`), so one pool naturally hosts any mix of models.
+  on `OscType` inside `renderBasicSource`), so one pool naturally hosts any mix of models.
 - **Per-engine arenas (defer).** Separate pools for "cheap VA" vs "heavy granular/DX7" would bound the
   worst case and let heavy models pre-allocate large per-voice buffers without bloating every `Voice`.
   But it fragments the steal logic and the free list, and our single-patch focus means contention is
