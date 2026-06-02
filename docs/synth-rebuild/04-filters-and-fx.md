@@ -98,16 +98,17 @@ We start *ahead* on filter types (comb/formant/phaser already ship — things th
 | Two **independent** filters, any type | LP/BP/HP/notch, 12/24 dB each | LPF slot + HPF slot, both nearly generic | **Near-symmetric already.** Comb is LPF-only (RAM), HP ladder HPF-only, SVF morph inverted in HPF slot. Make F1/F2 truly symmetric. |
 | **Filter balance / blend** | crossfade knob F1↔F2 | parallel is fixed **50/50 sum** (`filter_set.cpp:130`); no per-filter level | **No balance, no per-filter output level.** Highest-value, cheapest add. |
 | **4 routings** | Serial 4, Serial 6, Parallel 4, Split | HIGH_TO_LOW, LOW_TO_HIGH, PARALLEL (3) | Missing **Split** (per-source / stereo / key split); no continuous serial↔parallel morph. |
-| **Saturation/shaper stage** w/ curves | soft/hard/digital/rectifier/bit/rate reduce | drive bolted onto ladder/SVF only | **No type-independent saturation stage.** Can't saturate the HP/comb/formant path. |
+| **Saturation/shaper stage** w/ curves | soft/hard/digital/rectifier/bit/rate reduce | **Implemented** (tanh stage) | Available as `SATU` in Distortion menu for synths and clips. |
 | Self-oscillation | resonance self-oscillates | resonance hard-capped to avoid runaway (`lpladder.cpp:102`, `hpladder.cpp:28`) | **No deliberate self-oscillating sine-at-cutoff mode.** |
 | Bipolar **key follow** per filter | dedicated amount + Cutoff Link | via `NOTE` patch cable only | No first-class per-filter key-track amount; no F2-tracks-F1 "Cutoff Link". |
 | Exposed taps | LP/BP/HP/notch selectable | SVF computes `notch`/`high` internally but `notch` is commented out (`svf.cpp:87,100,114`) | **Cheap unused outputs** (notch/peak/allpass) not surfaced. |
 | Reconfigure cost at scale | (dedicated DSPs) | per-block recompute, only formant cached | Generalize change-detection caching before doubling modulated filters. |
+| **Frequency shifter** | Virus has it — missing candidate | **Implemented** (6th-order Hilbert) | Available as `FRQS` in Mod FX menu. |
 
 ### What to add (priority order)
 
 1. **Filter balance + per-filter level.** Replace the fixed 50/50 parallel sum with a continuous F1↔F2 balance (`FILTER_BALANCE`) plus optional per-slot output level. New param + a multiply-add at `filter_set.cpp:120-132`. **cheap**, biggest perceptual win.
-2. **Type-independent saturation stage** (`FILTER_SAT` + curve select). One shared waveshaper between/after the filters, reusing `dsp/saturation.h` and the rectifier/bitcrush/decimation curves we already own from the distortion path. Lets you saturate *any* filter type, matching the Virus saturation block. **cheap–moderate** (one pass).
+2. **Type-independent saturation stage** (`FILTER_SAT` + curve select). **Implemented** as `SATU` in the Distortion menu. Reuses `dsp/saturation.h` anti-aliased tanh stage.
 3. **Symmetric F1/F2.** Make both slots host the same type set where RAM allows: move comb's 4 KB delay to SDRAM (it tolerates latency) so comb works in either slot, and resolve the HPF-slot SVF morph inversion into an explicit per-slot "morph polarity" rather than a hardcoded flip. **moderate** (RAM relocation + dispatch symmetry; the dispatch is already 8 hand-maintained sites — see friction note below).
 4. **A 4th routing: Split** (`FilterRoute::SPLIT`). Per-source split (osc1→F1, osc2→F2), stereo split (F1=L, F2=R), or key/frequency split. **cheap** in DSP, **moderate** in UX. Plus optionally a continuous serial↔parallel morph for "Serial 6"-style stacking.
 5. **Per-filter key-follow amount + Cutoff Link.** A dedicated `*_KEY_TRACK` (bipolar) that scales cutoff by note via an internal fixed cable (no user patch cable burned), and a "link F2 cutoff to F1 + offset" mode. **cheap.**
@@ -229,7 +230,7 @@ The single useful flexibility: a **pre/post-filter switch for distortion/fold** 
 |---|---|---|---|
 | **Vocoder** | dedicated Virus vocoder (up to 32 bands, carrier/modulator) — **missing** | analysis + synthesis banks = the **formant/SVF-BP bank we already own** (`formant.cpp`); modulator from the `Input` osc type; envelope followers from `dsp/envelope_follower/` | **heavy** (two N-band banks + followers); low-poly / solo-ish |
 | **Character / "Analog Boost"** | Virus low-end tilt + analog-feel macro — "partial via distortion/EQ" today | `tilt_filter.h` already exists + gentle saturation, wrapped in one "Character" macro | **cheap** |
-| **Frequency shifter** | Virus has it — missing candidate | needs a Hilbert/SSB pair (new `dsp/` block); single stream | **moderate–heavy** |
+| **Frequency shifter** | Virus has it — missing candidate | **Implemented** (6th-order Hilbert transform / quadrature) | **moderate–heavy** |
 | **Richer chorus / ensemble** | Virus rich multi-voice chorus; we have chorus/stereo-chorus | extend `ModFXProcessor` chorus to a 3–4 voice ensemble (more taps, detuned LFOs) | **moderate** |
 | **More distortion curves (rectifier)** | Virus "many curves + rectifier/bit/rate reduce" | add rectifier + tube/diode curves to `dsp/saturation.h` (also feed the new filter saturation §3.2) | **cheap** |
 

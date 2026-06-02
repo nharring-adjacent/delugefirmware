@@ -54,7 +54,7 @@
 
 ### Phase 2 — Sound-source library, Wave 1 (cheap/moderate, high impact)
 - Round out **virtual-analog** (band-limited saw/square/tri/PWM/sync via existing PolyBLEP +
-  band_limited_saw), formalize **supersaw/hypersaw** (already shipping), improve **wavetable**
+  band_limited_saw), formalize **supersaw/hypersaw** (already shipping; **enhanced with analog drift**), improve **wavetable**
   (interpolation/scan), expose **phase distortion** (CZ engine already present), wire the **DX7 FM**
   engine in as first-class, add **Karplus-Strong** plucked string and richer **noise**/particle.
 - Keep the product surface honest while adding models: every new source must have a 7-seg name, a
@@ -69,6 +69,8 @@
 - Add **West-Coast** complex-osc + antialiased **wavefolding** (the `LOCAL_FOLD` param + `wavefolder`
   already exist), **vector** synthesis, **formant/VOSIM/FOF**, **scanned synthesis**, and selected
   **physical-modeling/waveguide** voices.
+- **Implemented:** **Frequency Shifter** (6th-order Hilbert) and **Soft Clipper** (tanh saturation) are
+  now available in the FX/Distortion menus.
 - Gate the heavy ones by cost class; expose a "this patch is heavy" indicator.
 - **Done when:** the sound-source palette is the broadest in hardware and each model cites its source.
 

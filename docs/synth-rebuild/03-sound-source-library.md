@@ -80,7 +80,7 @@ The foundation. The story of every model here is **how it band-limits** a discon
 | **Hard sync** | Slave resets on master wrap (classic lead sweep) | BLEP/minBLEP at the *sub-sample* sync instant | Brandt ICMC 2001; Välimäki 2007 §IV | moderate | BLEP/BLAMP at fractional offset | **flag on source 2** ("sync to source 1"); wavetable engine already plumbs `doOscSync`/`resetterPhase` — extend the analog path the same way |
 | **Sub-oscillator** | Square/sine 1–2 oct below; bass thickener (Virus has one) | divide main phase by 2/4, band-limit edges | [external-03](research/external-03-classic-osc.md) §8; [external-01](research/external-01-virus-ti2.md) §1.3 | cheap | naive (low freq → little aliasing) | per-source **sub** option or dedicated cheap mix-in |
 | Supersaw | JP-8000 "Super Saw"; Virus "HyperSaw" | 7 detuned saws, empirical detune+side-mix curves | Szabo thesis | heavy | per-saw `bandLimitedSawQ27` | shipping `OscType::SUPERSAW` (`renderSupersaw`, `supersaw.cpp:123`); stereo + level fixes in git log |
-| Hypersaw | Deluge's 9-saw Virus-style stack | as above; degrades to 3-saw core under cpuDireness | Szabo; [external-01](research/external-01-virus-ti2.md) | heavy | per-saw `bandLimitedSawQ27` | shipping `OscType::HYPERSAW` (`renderHypersaw`, `hypersaw.h:36`) |
+| Hypersaw | Deluge's 9-saw Virus-style stack | as above; **enhanced with analog drift**; degrades to 3-saw core under cpuDireness | Szabo; [external-01](research/external-01-virus-ti2.md) | heavy | per-saw `bandLimitedSawQ27` | shipping `OscType::HYPERSAW` (`renderHypersaw`, `hypersaw.h:36`); **Drift implemented** via `DRFT` param |
 
 **PolyBLEP residual** (discontinuity at phase `t`, `dt = phaseInc` normalized 0..1 per sample):
 
