@@ -797,7 +797,7 @@ and a comb filter. Controls are the normal rate/depth/feedback/offset.
 - New `FREQ SHIFT` (`FRQS`) added to Mod FX. It provides bipolar frequency shifting using a 6th-order Hilbert transform. Unlike a pitch shifter, this moves all frequencies by a fixed Hz amount, resulting in metallic and inharmonic textures. `MOD RATE` sets the shift amount, and `MOD DEPTH` controls the wet/dry mix.
 
 #### 4.2.12 - Soft Clipper (Saturation)
-- A new type-independent saturation stage (`SATU`) has been added to the **Distortion** menu for both individual synth patches and global processing. It uses a high-quality anti-aliased `tanh` curve to provide warm, tube-like saturation that thickens the sound and rounds off peaks smoothly.
+- A new type-independent saturation stage (`SATU`) has been added to the **Distortion** menu for both individual synth patches and global processing. It uses a high-quality anti-aliased `tanh` curve to provide warm, tube-like saturation that thickens the sound and rounds off peaks smoothly. Accessible on the second layer of the parameter grid (SHIFT + Pad above `DECI`).
 
 ### 4.3 - Instrument Clip View - General Features
 
@@ -1271,7 +1271,7 @@ as an oscillator type within the subtractive engine, so it can be combined with 
     - **Hypersaw** (`HSAW`) - a band-limited nine-saw stack inspired by the Access Virus style.
       `PULSE WIDTH` sets the detune spread of the stack; `Wave-index` sets density. **Enhanced with analog drift**:
       a new `DRIFT` (`DRFT`) parameter applies independent, slow-moving frequency deviations to each saw, 
-      simulating analog instability and thickening the sound.
+      simulating analog instability and thickening the sound. Accessible on the second layer of the parameter grid (SHIFT + Pad above `CRUSH`).
     - **Supersaw** (`SSAW`) - a band-limited seven-saw stack inspired by the Roland style.
       `PULSE WIDTH` sets the per-saw detune; `Wave-index` sets side mix, moving from the lone centre
       saw toward the full six-side-saw stack while keeping the centre saw present.
