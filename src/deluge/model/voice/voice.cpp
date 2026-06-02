@@ -2402,7 +2402,7 @@ dontUseCache: {}
 			// mod matrix so envelopes/LFOs reach them for free.
 			int32_t spread = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 			int32_t mix = sourceWaveIndexesLastTime[s];
-			int32_t drift = sound.getUnpatchedParamSet()->getValue(params::UNPATCHED_HYPERSAW_DRIFT);
+			int32_t drift = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_HYPERSAW_DRIFT);
 
 			int32_t* renderBuffer = oscBuffer;
 			if (stereoBuffer) {

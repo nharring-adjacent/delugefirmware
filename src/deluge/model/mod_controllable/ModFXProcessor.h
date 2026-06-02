@@ -64,7 +64,7 @@ public:
 	// Phaser
 	StereoSample phaserMemory{0, 0};
 	StereoSample allpassMemory[kNumAllpassFiltersPhaser];
-	StereoSample hilbertMemory[2][3][2]; // [left/right][branch][stage]
+	StereoSample hilbertMemory[2][2][3]; // [left/right][branch][stage]
 	uint32_t freqShiftPhase{0};
 	StereoSample* modFXBuffer{nullptr};
 	uint16_t modFXBufferWriteIndex{0};
