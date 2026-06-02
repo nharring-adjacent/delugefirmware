@@ -264,6 +264,7 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		    [UNPATCHED_TREBLE_FREQ] = STRING_FOR_TREBLE_FREQUENCY,
 		    [UNPATCHED_SAMPLE_RATE_REDUCTION] = STRING_FOR_DECIMATION,
 		    [UNPATCHED_BITCRUSHING] = STRING_FOR_BITCRUSH,
+		    [UNPATCHED_SATURATION] = STRING_FOR_SATURATION,
 		    [UNPATCHED_MOD_FX_OFFSET] = STRING_FOR_MODFX_OFFSET,
 		    [UNPATCHED_MOD_FX_FEEDBACK] = STRING_FOR_MODFX_FEEDBACK,
 		    [UNPATCHED_SIDECHAIN_SHAPE] = STRING_FOR_SIDECHAIN_SHAPE,
@@ -302,6 +303,7 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		using enum UnpatchedSound;
 		static l10n::String const NAMES[UNPATCHED_SOUND_MAX_NUM - unc] = {
 		    [UNPATCHED_PORTAMENTO - unc] = STRING_FOR_PORTAMENTO,
+		    [UNPATCHED_HYPERSAW_DRIFT - unc] = STRING_FOR_DRIFT,
 		};
 		return l10n::get(NAMES[p - unc]);
 	}
@@ -375,6 +377,9 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		switch (static_cast<UnpatchedSound>(param - UNPATCHED_START)) {
 		case UNPATCHED_PORTAMENTO:
 			return "portamento";
+
+		case UNPATCHED_HYPERSAW_DRIFT:
+			return "hypersawDrift";
 
 		default:
 		    // Fall through to the other param kind handling
@@ -456,6 +461,9 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case UNPATCHED_BITCRUSHING:
 			return "bitcrushAmount";
+
+		case UNPATCHED_SATURATION:
+			return "saturationAmount";
 
 		case UNPATCHED_MOD_FX_OFFSET:
 			return "modFXOffset";

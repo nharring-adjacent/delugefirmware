@@ -28,25 +28,33 @@ void logAudioAction(char const* string, const char* file, int line);
 namespace deluge::dsp::filter {
 
 [[gnu::always_inline]] inline q31_t CombFilter::doComb(q31_t input, q31_t* buffer, int32_t& idx, q31_t& filterstore) {
-	q31_t output = buffer[idx];
+	// 1. Interpolated read from delay line.
+	float readIdx = (float)idx - delaySamples;
+	if (readIdx < 0.0f) {
+		readIdx += (float)kMaxDelay;
+	}
+	int32_t i1 = (int32_t)readIdx;
+	int32_t i2 = (i1 + 1 == kMaxDelay) ? 0 : i1 + 1;
+	float frac = readIdx - (float)i1;
 
-	// 1-pole LP in the feedback loop: filterstore = output * damp2 + filterstore * damp1.
-	filterstore = (multiply_32x32_rshift32_rounded(output, damp2) //<
+	q31_t s1 = buffer[i1];
+	q31_t s2 = buffer[i2];
+	q31_t tapped = s1 + (q31_t)(frac * (float)(s2 - s1));
+
+	// 2. Damping (1-pole LP) on the tapped signal.
+	filterstore = (multiply_32x32_rshift32_rounded(tapped, damp2) //<
 	               + multiply_32x32_rshift32_rounded(filterstore, damp1))
 	              << 1;
 
+	// 3. Write feedback into the delay line.
 	buffer[idx] = input + (multiply_32x32_rshift32_rounded(filterstore, feedback) << 1);
 
-	if (++idx >= delayLen) {
+	if (++idx >= kMaxDelay) {
 		idx = 0;
 	}
 
-	// Mix the dry input back in. freeverb's comb returns *only* the delay-line output because the
-	// reverb sums eight of them and mixes dry at the top level — but as a standalone comb *filter*
-	// there is no dry path anywhere downstream, so returning only the wet tail degenerates to a
-	// plain delay at low feedback (no comb interference, no audible character on a static note).
-	// input + output gives the actual comb: a feedforward comb at feedback=0, resonant above it.
-	return add_saturate(input, output);
+	// 4. Return dry/wet mix (feedforward comb behavior at feedback=0).
+	return add_saturate(input, tapped);
 }
 
 [[gnu::hot]] void CombFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
@@ -69,36 +77,28 @@ namespace deluge::dsp::filter {
 }
 
 q31_t CombFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
-	// `frequency` arrives pre-curve in the same scale curveFrequency() expects (~0..2^26): shift
-	// <<5 to reach the Q31 0..1 range, matching curveFrequency()'s lshiftAndSaturate<5>.
-	q31_t freqScaled = lshiftAndSaturate<5>(frequency < 0 ? 0 : frequency);
+	// Frequency knob → delay length. Removed lshiftAndSaturate<5> bug.
+	float fNorm = (float)frequency / (float)ONE_Q31;
+	fNorm = std::clamp(fNorm, 0.f, 1.f);
 
-	// Map the Q31 frequency knob to a delay length via a logarithmic frequency curve.
-	// At freq=0 → ~86 Hz (longest comb, 512 samples). At freq=Q31 → ~22 kHz (shortest, 2 samples).
-	// Cheap float math — runs once per render block.
-	float fNorm = (float)freqScaled / (float)ONE_Q31;
-	if (fNorm < 0.f) {
-		fNorm = 0.f;
-	}
-	else if (fNorm > 1.f) {
-		fNorm = 1.f;
-	}
+	// Map to delay length [2.0, 511.0] samples.
 	constexpr float kMinHz = 86.f;
 	constexpr float kMaxHz = 22050.f;
 	constexpr float kRatio = kMaxHz / kMinHz;
 	float freqHz = kMinHz * std::pow(kRatio, fNorm);
-	int32_t newDelayLen = (int32_t)((float)kSampleRate / freqHz + 0.5f);
-	delayLen = std::clamp<int32_t>(newDelayLen, 2, kMaxDelay - 1);
+	delaySamples = (float)kSampleRate / freqHz;
+	if (delaySamples > (float)kMaxDelay - 1.0f) {
+		delaySamples = (float)kMaxDelay - 1.0f;
+	}
+	else if (delaySamples < 2.0f) {
+		delaySamples = 2.0f;
+	}
 
-	// Resonance drives the feedback magnitude. It arrives in the raw 0..~2^29 range (see svf.cpp:
-	// "raw resonance is 0 - 536870896"); shift <<2 to bring it to Q31 0..1, then clamp just below
-	// 1.0 so we don't run away.
-	q31_t resAbs = lshiftAndSaturate<2>(resonance < 0 ? -resonance : resonance);
+	// Resonance knob → feedback (bipolar). Removed lshiftAndSaturate<2> bug.
 	constexpr q31_t kMaxFeedback = ONE_Q31 - (1 << 24);
-	feedback = std::min<q31_t>(resAbs, kMaxFeedback);
+	feedback = std::clamp<q31_t>(resonance, -kMaxFeedback, kMaxFeedback);
 
-	// Morph → damping. At morph=0 the LP is bypassed (bright ringing comb). At morph=Q31 the LP is
-	// fully closed (signal in the loop decays toward DC quickly).
+	// Morph → damping coefficient.
 	q31_t morphAbs = morph < 0 ? -morph : morph;
 	damp1 = morphAbs;
 	damp2 = ONE_Q31 - morphAbs;

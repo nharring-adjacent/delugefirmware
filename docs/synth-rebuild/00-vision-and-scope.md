@@ -11,6 +11,23 @@ happens to run on Deluge hardware. The sequencer, song mode, arranger, kits, and
 **removed** (see [`07-groovebox-removal-and-repurposing.md`](07-groovebox-removal-and-repurposing.md));
 their UI real estate and clock infrastructure are **repurposed** for performance control.
 
+## Product stance
+
+The external product promise is **not** "a Deluge with every synthesis checkbox." It is:
+
+> **A grid-native performance polysynth: one deep patch, all available voices, visible modulation,
+> macros/scenes/morphing, a huge source palette, and an open editor surface.**
+
+The **primary differentiator** is playability on the 7-seg Deluge: the RGB grid makes patch state,
+modulation, macros, and performance gestures visible in parallel. The **voice palette remains a core
+personal goal**, even if it makes the instrument denser than a mass-market product. The design accepts
+some discoverability cost because the target user wants maximum voice flexibility and unusual synthesis
+options; it still phases that breadth so the instrument becomes playable before it becomes encyclopedic.
+
+The Virus Ti 2 is a useful internal benchmark for voice/mod/filter/FX depth. It is not a promise to
+clone the Virus product model. We consciously trade multitimbral workstation breadth and total-integration
+polish for **one deeply playable, deeply programmable synth patch** with a broader set of source models.
+
 ## Why the Deluge is the right base
 
 The Deluge already ships a real-time fixed-point engine with a **dynamic voice pool**, a **patch-cable
@@ -28,13 +45,15 @@ foundational DSP.
    the engine already does. (See [`01-platform-constraints.md`](01-platform-constraints.md) §4 and
    [`02-voice-and-modulation-architecture.md`](02-voice-and-modulation-architecture.md).)
 
-2. **The broadest sound-source palette in hardware.** The marquee feature. We implement as many
-   **classic, vintage, eurorack, and experimental** oscillator/sound-source architectures as the chip
-   allows, each grounded in a citable DSP reference. Subtractive VA, supersaw, wavetable, vector,
-   phase-distortion, FM/PM, additive, granular, **physical modeling** (Karplus-Strong, waveguide,
-   modal/resonator), **West-Coast** (complex osc + wavefolding), **formant/vocal** (VOSIM/FOF/LPC),
-   noise/chaos, scanned synthesis, and the **Mutable Instruments** model family (open-source,
-   directly referenceable). (See [`03-sound-source-library.md`](03-sound-source-library.md).)
+2. **The broadest sound-source palette in hardware, biased toward flexibility over simplicity.** The
+   marquee feature. We implement as many **classic, vintage, eurorack, and experimental**
+   oscillator/sound-source architectures as the chip allows, each grounded in a citable DSP reference.
+   Subtractive VA, supersaw, wavetable, vector, phase-distortion, FM/PM, additive, granular,
+   **physical modeling** (Karplus-Strong, waveguide, modal/resonator), **West-Coast** (complex osc +
+   wavefolding), **formant/vocal** (VOSIM/FOF/LPC), noise/chaos, scanned synthesis, and the **Mutable
+   Instruments** model family (open-source, directly referenceable). This is allowed to be a deep
+   sound designer's instrument, not only a simplified stage synth. (See
+   [`03-sound-source-library.md`](03-sound-source-library.md).)
 
 3. **A performance instrument on a 4-digit display.** The differentiator. We treat the **8×16 RGB
    pads** as the primary control surface: **colour = parameter family, intensity = value, blink =
@@ -73,12 +92,29 @@ mono-core embedded device (multitimbrality and voice counts are budgeted accordi
 ## Explicitly in scope
 
 - Monophonic-core *and* polyphonic synth voices with the floating-polyphony engine.
-- A deep, citable sound-source library (the headline).
+- A deep, citable sound-source library (the headline), including niche and experimental models after
+  the core instrument is playable.
 - Dual-filter section, expanded mod matrix, more LFOs, macros, MPE/expression.
 - Per-patch + master FX chain (reuse Deluge FX).
 - Performance-focused pad-grid UX for the 7-seg unit.
 - SysEx + OSC programmability and a patch/preset format.
 - Arpeggiator (recently extended in-repo) as a **performance** feature (kept & repurposed).
+
+## MVP product line
+
+The first usable product should be narrower than the final catalogue but should already feel like the
+finished instrument:
+
+- Synth Mode boots into one playable patch, with no groovebox UI surface.
+- Three source slots, sub, noise, ring/FM routing, unison, the existing VA/wavetable/sample/DX7/CZ/
+  supersaw/hypersaw engines, and a small number of high-leverage additions.
+- Eight macros, Animate-style momentary controls, scene/snapshot morphing, and a visible mod matrix.
+- Pad-grid edit/performance views that make modulation and macro state obvious on the 7-seg unit.
+- Preset save/load, migration from existing synth patches, and enough SysEx/editor support to manage a
+  large parameter set.
+
+After that, the long-tail source catalogue can expand aggressively. The product principle is:
+**playable core first, voice breadth continuously after.**
 
 ## Explicitly out of scope (the "no groovebox" line)
 

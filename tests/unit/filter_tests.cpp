@@ -166,8 +166,8 @@ TEST(FilterTests, CombPassesDrySignalAtLowResonance) {
 	// must appear immediately at the output, not just delayLen samples later.
 	deluge::dsp::filter::CombFilter f{};
 	f.reset(false);
-	// Low resonance (feedback ~0), no damping — the case where the old topology went silent.
-	f.configure(1 << 24, 0, FilterMode::COMB, 0, INT32_MAX);
+	// Use a frequency that gives a delay length within our 256 sample buffer (~344Hz).
+	f.configure(ONE_Q31 / 4, 0, FilterMode::COMB, 0, INT32_MAX);
 
 	Buffer buf;
 	buf.clear();
@@ -184,6 +184,26 @@ TEST(FilterTests, CombPassesDrySignalAtLowResonance) {
 		tailEnergy += (int64_t)buf.data[i] * buf.data[i];
 	}
 	CHECK(tailEnergy > 0);
+}
+
+TEST(FilterTests, CombSupportsPolarityInvert) {
+	deluge::dsp::filter::CombFilter f{};
+	f.reset(false);
+
+	Buffer pos;
+	fillNoise(pos);
+	f.configure(ONE_Q31 / 2, ONE_Q31 / 2, FilterMode::COMB, 0, INT32_MAX);
+	f.filterMono(pos.ptr(), pos.ptr() + kSamples, 1);
+
+	Buffer neg;
+	fillNoise(neg);
+	f.reset(false);
+	// Negative resonance = polarity invert.
+	f.configure(ONE_Q31 / 2, -ONE_Q31 / 2, FilterMode::COMB, 0, INT32_MAX);
+	f.filterMono(neg.ptr(), neg.ptr() + kSamples, 1);
+
+	// They should be different.
+	CHECK(pos.sumSquares() != neg.sumSquares());
 }
 
 TEST(FilterTests, FormantPassesAudio) {

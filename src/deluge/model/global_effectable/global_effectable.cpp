@@ -1194,6 +1194,7 @@ deluge::vector<std::string_view> getModNames() {
 	    l10n::getView(STRING_FOR_WARBLE),
 	    l10n::getView(STRING_FOR_DIMENSION), //<
 	    l10n::getView(STRING_FOR_GRAIN),     //<
+	    l10n::getView(STRING_FOR_FREQ_SHIFT),
 	};
 }
 
@@ -1248,6 +1249,8 @@ const char* modFXToString(ModFXType type) {
 		return l10n::get(STRING_FOR_GRAIN);
 	case ModFXType::WARBLE:
 		return l10n::get(STRING_FOR_WARBLE);
+	case ModFXType::FREQ_SHIFT:
+		return l10n::get(STRING_FOR_FREQ_SHIFT);
 	default:
 		return l10n::get(STRING_FOR_DISABLED);
 	}

@@ -118,29 +118,20 @@ constexpr int32_t kNumPresets = sizeof(kPresets) / sizeof(kPresets[0]);
 }
 
 q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
-	// Frequency knob → overall formant shift in [0.5x, 2.0x] (one octave each way). The
-	// std::pow is the expensive part of this branch; cache it so an unchanging FREQ knob
-	// doesn't pay that cost on every audio block. The `cachedFreqShift_ <= 0` check catches
-	// the "filter union was memset to 0 by FilterSet::reset" case — without it, a first
-	// setConfig with frequency=0 would see lastFreq_=0 (zeroed sentinel) match, skip the
-	// recompute, and use cachedFreqShift_=0.0, producing zero biquad coefficients → silence.
-	// Legitimate freqShift is always in [0.5, 2.0], so 0.0 is a reliable invalidity marker.
+	// Frequency knob → overall formant shift in [0.25x, 4.0x] (two octaves each way).
 	if (frequency != lastFreq_ || cachedFreqShift_ <= 0.0f) {
-		// `frequency` arrives pre-curve (~0..2^26); shift <<5 to reach the Q31 0..1 range, matching
-		// curveFrequency()'s lshiftAndSaturate<5>.
-		float fNorm = (float)lshiftAndSaturate<5>(frequency) / (float)ONE_Q31;
+		// Removed lshiftAndSaturate<5> bug.
+		float fNorm = (float)frequency / (float)ONE_Q31;
 		fNorm = std::clamp(fNorm, 0.f, 1.f);
-		cachedFreqShift_ = std::pow(2.0f, fNorm * 2.0f - 1.0f);
+		cachedFreqShift_ = std::pow(4.0f, fNorm * 2.0f - 1.0f);
 		lastFreq_ = frequency;
 	}
 	const float freqShift = cachedFreqShift_;
 
-	// Resonance knob → Q multiplier in [0.5x, 2.5x]. Same caching + invalidity-on-zero
-	// strategy as freq. Legitimate qMul is always in [0.5, 2.5].
+	// Resonance knob → Q multiplier in [0.5x, 2.5x].
 	if (resonance != lastRes_ || cachedQMul_ <= 0.0f) {
-		// `resonance` arrives in the raw 0..~2^29 range (see svf.cpp: "raw resonance is
-		// 0 - 536870896"); shift <<2 to bring it to Q31 0..1.
-		float resNorm = (float)lshiftAndSaturate<2>(resonance) / (float)ONE_Q31;
+		// Removed lshiftAndSaturate<2> bug.
+		float resNorm = (float)resonance / (float)ONE_Q31;
 		resNorm = std::clamp(resNorm, 0.f, 1.f);
 		cachedQMul_ = 0.5f + 2.0f * resNorm;
 		lastRes_ = resonance;

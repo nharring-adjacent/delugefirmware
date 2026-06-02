@@ -67,6 +67,8 @@ ModControllableAudio::ModControllableAudio() {
 
 	// Saturation
 	clippingAmount = 0;
+	lastSaturationTanHWorkingValue[0] = 2147483648;
+	lastSaturationTanHWorkingValue[1] = 2147483648;
 
 	SyncLevel syncLevel;
 	Song* song = preLoadedSong;
@@ -134,6 +136,7 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 	unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_BITCRUSHING].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_SATURATION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
@@ -301,6 +304,18 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 
 		else {
 			bitCrushMaskForSRR = 0xFFFFFFFF << (18 + (positivePreset));
+		}
+	}
+
+	// Saturation ------------------------------------------------------------------------------
+	int32_t saturationValue = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SATURATION);
+	if (saturationValue > -2147483648) {
+		uint32_t saturationAmount = (uint32_t)(saturationValue + 2147483648) >> 27; // 0 to 15
+		if (saturationAmount > 0) {
+			for (StereoSample& sample : buffer) {
+				sample.l = getTanHAntialiased(sample.l, &lastSaturationTanHWorkingValue[0], saturationAmount);
+				sample.r = getTanHAntialiased(sample.r, &lastSaturationTanHWorkingValue[1], saturationAmount);
+			}
 		}
 	}
 

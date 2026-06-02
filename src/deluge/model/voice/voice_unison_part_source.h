@@ -52,4 +52,5 @@ public:
 	// side-allocated: 36 bytes per VUPS, only nonzero when one of those types is active. Mirrors
 	// the existing pattern of dxVoice/voiceSample/livePitchShifter being null when unused.
 	uint32_t sawStackPhases[9] = {0};
+	uint32_t sawStackDriftPhases[9] = {0};
 };

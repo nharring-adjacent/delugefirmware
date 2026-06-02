@@ -46,6 +46,7 @@ class ModFXProcessor {
 	StereoSample processOneModFXSample(StereoSample sample, int32_t modFXDelayOffset, int32_t thisModFXDelayDepth,
 	                                   int32_t feedback, int32_t lfoOutput, int32_t lfo2Output);
 	StereoSample processOnePhaserSample(StereoSample sample, int32_t modFXDepth, int32_t feedback, int32_t lfoOutput);
+	StereoSample processOneFreqShiftSample(StereoSample sample, int32_t modFXRate, int32_t modFXDepth);
 
 public:
 	ModFXProcessor() {
@@ -63,6 +64,8 @@ public:
 	// Phaser
 	StereoSample phaserMemory{0, 0};
 	StereoSample allpassMemory[kNumAllpassFiltersPhaser];
+	StereoSample hilbertMemory[2][3][2]; // [left/right][branch][stage]
+	uint32_t freqShiftPhase{0};
 	StereoSample* modFXBuffer{nullptr};
 	uint16_t modFXBufferWriteIndex{0};
 	LFO modFXLFO;

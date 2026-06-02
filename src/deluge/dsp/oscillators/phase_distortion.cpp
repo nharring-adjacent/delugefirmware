@@ -35,9 +35,7 @@ namespace {
 // Treat the DCW param magnitude as the warp depth. The PHASE_WIDTH knob is bipolar in the param
 // system but CZ DCW only has one direction — sign doesn't matter musically here.
 [[gnu::always_inline]] inline uint32_t dcwMagnitude(int32_t dcw) {
-	uint32_t mag = (uint32_t)(dcw < 0 ? -dcw : dcw);
-	// Clamp to Q31 max so the warp params stay in their precomputed ranges.
-	return mag > 0x7FFFFFFFu ? 0x7FFFFFFFu : mag;
+	return (uint32_t)(dcw < 0 ? -dcw : dcw);
 }
 
 // Output one sample into the buffer with the standard apply/overwrite semantics.
@@ -90,29 +88,16 @@ struct TwoSegmentWarp {
 };
 
 // ─── CZ-Saw ───
-// Two-segment warp + sine lookup. As DCW rises, the warped phase ramps faster in the second
-// half — producing a soft-attack / hard-decay shape with a strong fundamental and a comb-like
-// spectrum sweeping with DCW.
-//
-// PolyBLAMP correction at master wrap & segment boundary. At each of those points the *warp*
-// switches its rate (k1 ↔ k2) while the underlying sine sits at a zero crossing, so the output
-// is value-continuous but its slope kinks. A single-sided PolyBLAMP at the post-disc sample
-// rounds the corner enough to cut the dominant aliasing at high pitch + heavy DCW.
+// Two-segment warp + half-cycle cosine lookup.
+// Output = -cos(pi * warped_phase) maps [0, 1] warped to [-1, 1], creating a true sawtooth
+// with a sharp jump at the master wrap.
 void renderCzSaw(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_t amplitude, int32_t amplitudeIncrement,
                  bool applyAmplitude, int32_t* bufferStart, int32_t numSamples) {
 	const TwoSegmentWarp warp = TwoSegmentWarp::make(dcw);
 
-	// Slope step (output value per sample) at master wrap, where d sine/d warped ≈ +π. The warp's
-	// rate is `kNHi / 2^17`, so the output slope steps by
-	//     Δm = +π · (k1Hi − k2Hi) / 2^18 · phaseIncrement
-	// At the warp's internal segment boundary the sine derivative flips sign (cos π = −1) and the
-	// warp rate steps the other way (k1 → k2), so the slope step is the *same* magnitude. We use
-	// the same Δm for both. dcw=0 ⇒ k1Hi=k2Hi ⇒ Δm=0 (no correction needed for the pure-sine case).
-	const float pi = kGetSineSlopeAtZero;
-	const float kDelta = (float)((int64_t)warp.k1Hi - (int64_t)warp.k2Hi);
-	const float slopeStep = kDelta * pi * (float)phaseIncrement * (1.0f / (float)(1ull << 18));
+	// Master wrap produces a value step from 1.0 back to -1.0.
+	const float valueStepAtWrap = -2.0f;
 	const float invPhaseIncrement = (phaseIncrement != 0) ? (1.0f / (float)phaseIncrement) : 0.0f;
-	const uint32_t segmentBoundary = warp.t;
 
 	int32_t amp = amplitude;
 	uint32_t ph = phase;
@@ -120,17 +105,13 @@ void renderCzSaw(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_t 
 		const uint32_t prevPh = ph;
 		ph += phaseIncrement;
 		const uint32_t warped = warp.apply(ph);
-		int32_t value = getSine(warped);
 
-		// Detect the two slope discontinuities. The branches predict well — they fire ≤1× per
-		// master cycle, which is rare relative to the per-sample base rate.
+		// Map warped Q32 [0, 2^32) to [0, 2^31) for half-cycle sine lookup.
+		// getSine((warped >> 1) + 3*2^30) maps [0, 1] to [3pi/2, 5pi/2], which is [-1, 1].
+		int32_t value = getSine((warped >> 1) + 0xC0000000u);
+
 		if (ph < prevPh) [[unlikely]] {
-			// Master wrap. ph is already the post-disc distance.
-			value = satQ31AfterAdd(value, polyBlampPost(ph, phaseIncrement, invPhaseIncrement, slopeStep));
-		}
-		else if (prevPh < segmentBoundary && ph >= segmentBoundary) [[unlikely]] {
-			value = satQ31AfterAdd(value,
-			                       polyBlampPost(ph - segmentBoundary, phaseIncrement, invPhaseIncrement, slopeStep));
+			value = satQ31AfterAdd(value, polyBlepPost(ph, phaseIncrement, invPhaseIncrement, valueStepAtWrap));
 		}
 
 		amp += amplitudeIncrement;
@@ -155,7 +136,7 @@ void renderCzSaw(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_t 
 // addressing that needs an oversampled or table-based edge, not a polynomial residual.
 void renderCzSquare(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_t amplitude,
                     int32_t amplitudeIncrement, bool applyAmplitude, int32_t* bufferStart, int32_t numSamples) {
-	uint32_t halfWidth = 0x40000000u - (dcw >> 2);
+	uint32_t halfWidth = 0x40000000u - (dcw >> 1);
 	if (halfWidth < 0x10000u) {
 		halfWidth = 0x10000u;
 	}
@@ -258,7 +239,7 @@ void renderCzPulse(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_
 void renderCzSinePulse(uint32_t phase, uint32_t phaseIncrement, uint32_t dcw, int32_t amplitude,
                        int32_t amplitudeIncrement, bool applyAmplitude, int32_t* bufferStart, int32_t numSamples) {
 	// Active region length in Q32; shrinks as DCW rises.
-	uint32_t activeLen = 0x80000000u - (dcw >> 1);
+	uint32_t activeLen = 0x80000000u - dcw;
 	if (activeLen < 0x10000u) {
 		activeLen = 0x10000u;
 	}

@@ -123,6 +123,8 @@ public:
 
 	SideChain sidechain; // Song doesn't use this, despite extending this class
 
+	std::array<uint32_t, 2> lastSaturationTanHWorkingValue;
+
 	deluge::fast_vector<MIDIKnob> midi_knobs;
 	int32_t postReverbVolumeLastTime{};
 

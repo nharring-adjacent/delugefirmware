@@ -35,18 +35,17 @@ namespace {
 constexpr int32_t kNumSupersawSaws = 7;
 constexpr int32_t kSupersawCentreSaw = 3;
 constexpr int32_t kSupersawAccumulatorShift = 27;
-constexpr int32_t kSupersawQ15One = 32768;
 
-// Per-saw frequency-ratio offset (Q31) at the maximum per-step detune of ~20 cents, indexed by
-// saw 0..6 (steps -3..+3). At max the whole stack spans about ±60 cents.
+// Per-saw frequency-ratio offset (Q31) at the maximum per-step detune. Using non-linear "golden"
+// spacing (1.0, 0.4, 0.15) to avoid harmonic clumping and create a lush, airy shimmer.
 constexpr int32_t kRatioAtMaxStep[kNumSupersawSaws] = {
-    -73151177, // -3 -> -60 cents
-    -49048594, // -2 -> -40 cents
-    -24665953, // -1 -> -20 cents
+    -80000000, // -3 -> ~65 cents
+    -30000000, // -2 -> ~24 cents
+    -12000000, // -1 -> ~10 cents
     0,         //  0
-    24952558,  // +1 -> +20 cents
-    50195051,  // +2 -> +40 cents
-    75730847,  // +3 -> +60 cents
+    12000000,  // +1 -> ~10 cents
+    30000000,  // +2 -> ~24 cents
+    80000000,  // +3 -> ~65 cents
 };
 
 // Fixed stereo positions used when the side saws are present. The centre saw stays centred.
@@ -64,29 +63,11 @@ constexpr int32_t kPan[kNumSupersawSaws] = {
 constexpr int32_t kDetuneScaleBase = 322122547;   // 0.15 in Q31 (= 3-cent step / 20-cent step)
 constexpr int32_t kDetuneScaleRange = 1825361101; // 0.85 in Q31
 
-[[gnu::always_inline]] inline uint32_t supersawAbsParam(int32_t value) {
-	if (value == INT32_MIN) {
-		return 0x80000000u;
-	}
-	return value < 0 ? (uint32_t)-value : (uint32_t)value;
-}
-
 [[gnu::always_inline]] inline int32_t supersawParamToQ31Norm(int32_t value) {
-	uint32_t absValue = supersawAbsParam(value);
-	if (absValue >= 0x40000000u) {
-		return 0x7FFFFFFF;
-	}
-	return (int32_t)(absValue << 1);
-}
-
-[[gnu::always_inline]] inline int32_t supersawQ31ToQ15(int32_t value) {
-	return std::min<int32_t>((int32_t)(((int64_t)value + 32767) >> 16), kSupersawQ15One);
-}
-
-[[gnu::always_inline]] inline int32_t supersawSmoothstepQ15(int32_t value) {
-	int32_t v2 = (int32_t)(((int64_t)value * value) >> 15);
-	int32_t v3 = (int32_t)(((int64_t)v2 * value) >> 15);
-	return std::clamp<int32_t>(3 * v2 - 2 * v3, 0, kSupersawQ15One);
+	// Unidirectional mapping: map bipolar Deluge param [-2^31, 2^31-1] to [0, 2^31-1].
+	// This ensures the knob feels like a simple 0-max scaler.
+	uint32_t u = (uint32_t)value + 0x80000000u;
+	return (int32_t)(u >> 1);
 }
 
 [[gnu::always_inline]] inline int32_t supersawScaleQ31(int32_t a, int32_t b) {
@@ -108,13 +89,13 @@ constexpr int32_t kDetuneScaleRange = 1825361101; // 0.85 in Q31
 	return (int32_t)v;
 }
 
-void computeMonoGains(int32_t sideMixNorm, int32_t (&gainQ31)[kNumSupersawSaws]) {
-	const float side = supersawSmoothstepQ15(supersawQ31ToQ15(sideMixNorm)) * (1.0f / (float)kSupersawQ15One);
-	const float norm = 1.0f / std::sqrt(1.0f + 6.0f * side * side);
+void computeGains(int32_t sideMixNorm, int32_t (&gainQ31)[kNumSupersawSaws]) {
+	// Center saw is the anchor, fixed at 0.6. Side saws blend in linearly from 0 to 0.45.
+	// Linear scaling makes the knob feel predictable and avoids "thin spots".
+	const int32_t sideGain = (int32_t)(((int64_t)sideMixNorm * 966367641) >> 31); // 0.45 in Q31
 
 	for (int32_t i = 0; i < kNumSupersawSaws; ++i) {
-		const float raw = (i == kSupersawCentreSaw) ? 1.0f : side;
-		gainQ31[i] = (int32_t)std::lround(raw * norm * 2147483647.0f);
+		gainQ31[i] = (i == kSupersawCentreSaw) ? 1288490188 : sideGain; // 0.6 in Q31
 	}
 }
 
@@ -128,10 +109,8 @@ void renderSupersaw(uint32_t phaseIncrement, int32_t detune, int32_t sideMix, ui
 	const int32_t detuneNorm = supersawParamToQ31Norm(detune);
 	const int32_t sideMixNorm = supersawParamToQ31Norm(sideMix);
 
-	// Square the normalized detune so low PULSE WIDTH settings stay subtle, then open quickly near
-	// the top of the range.
-	const int32_t detuneCurve = supersawScaleQ31(detuneNorm, detuneNorm);
-	const int32_t detuneScale = kDetuneScaleBase + supersawScaleQ31(detuneCurve, kDetuneScaleRange);
+	// Linear detune scaling for predictable resolution.
+	const int32_t detuneScale = kDetuneScaleBase + supersawScaleQ31(detuneNorm, kDetuneScaleRange);
 
 	uint32_t perSawIncrement[kNumSupersawSaws];
 	for (int32_t i = 0; i < kNumSupersawSaws; ++i) {
@@ -139,7 +118,13 @@ void renderSupersaw(uint32_t phaseIncrement, int32_t detune, int32_t sideMix, ui
 	}
 
 	int32_t gainQ31[kNumSupersawSaws];
-	computeMonoGains(sideMixNorm, gainQ31);
+	computeGains(sideMixNorm, gainQ31);
+
+	// HPF state for side-oscillator mix (300Hz cutoff at 44.1kHz).
+	// zL/zR store the LPF state; HPF = input - LPF.
+	int32_t& zL = (int32_t&)phases[7];
+	int32_t& zR = (int32_t&)phases[8];
+	constexpr int32_t kAlpha = 2800; // ~0.042 in Q16
 
 	int32_t amplitudeNow = amplitude;
 
@@ -153,16 +138,35 @@ void renderSupersaw(uint32_t phaseIncrement, int32_t detune, int32_t sideMix, ui
 		}
 
 		for (int32_t i = 0; i < numSamples; ++i) {
-			int64_t accL = 0;
-			int64_t accR = 0;
+			int64_t sideAccL = 0;
+			int64_t sideAccR = 0;
+			int64_t centreAccL = 0;
+			int64_t centreAccR = 0;
+
 			for (int32_t k = 0; k < kNumSupersawSaws; ++k) {
 				phases[k] += perSawIncrement[k];
 				int32_t saw = bandLimitedSawQ27(phases[k], perSawIncrement[k]);
-				accL += (int64_t)saw * gainL[k];
-				accR += (int64_t)saw * gainR[k];
+				if (k == kSupersawCentreSaw) {
+					centreAccL = (int64_t)saw * gainL[k];
+					centreAccR = (int64_t)saw * gainR[k];
+				}
+				else {
+					sideAccL += (int64_t)saw * gainL[k];
+					sideAccR += (int64_t)saw * gainR[k];
+				}
 			}
-			int32_t outL = supersawSatI32(accL >> kSupersawAccumulatorShift);
-			int32_t outR = supersawSatI32(accR >> kSupersawAccumulatorShift);
+
+			// Apply HPF to the side-mix only. Use 64-bit precision to prevent wrap-around
+			// when sideSum exceeds the 32-bit range before saturation.
+			int64_t sideSumL = sideAccL >> kSupersawAccumulatorShift;
+			int64_t sideSumR = sideAccR >> kSupersawAccumulatorShift;
+			zL += (int32_t)((sideSumL - zL) * kAlpha >> 16);
+			zR += (int32_t)((sideSumR - zR) * kAlpha >> 16);
+			sideSumL -= zL;
+			sideSumR -= zR;
+
+			int32_t outL = supersawSatI32(sideSumL + (centreAccL >> kSupersawAccumulatorShift));
+			int32_t outR = supersawSatI32(sideSumR + (centreAccR >> kSupersawAccumulatorShift));
 
 			if (applyAmplitude) {
 				amplitudeNow += amplitudeIncrement;
@@ -180,13 +184,26 @@ void renderSupersaw(uint32_t phaseIncrement, int32_t detune, int32_t sideMix, ui
 	}
 
 	for (int32_t i = 0; i < numSamples; ++i) {
-		int64_t acc = 0;
+		int64_t sideAcc = 0;
+		int64_t centreAcc = 0;
+
 		for (int32_t k = 0; k < kNumSupersawSaws; ++k) {
 			phases[k] += perSawIncrement[k];
 			int32_t saw = bandLimitedSawQ27(phases[k], perSawIncrement[k]);
-			acc += (int64_t)saw * gainQ31[k];
+			if (k == kSupersawCentreSaw) {
+				centreAcc = (int64_t)saw * gainQ31[k];
+			}
+			else {
+				sideAcc += (int64_t)saw * gainQ31[k];
+			}
 		}
-		int32_t out = supersawSatI32(acc >> kSupersawAccumulatorShift);
+
+		// Apply HPF to the side-mix only.
+		int64_t sideSum = sideAcc >> kSupersawAccumulatorShift;
+		zL += (int32_t)((sideSum - zL) * kAlpha >> 16);
+		sideSum -= zL;
+
+		int32_t out = supersawSatI32(sideSum + (centreAcc >> kSupersawAccumulatorShift));
 
 		if (applyAmplitude) {
 			amplitudeNow += amplitudeIncrement;

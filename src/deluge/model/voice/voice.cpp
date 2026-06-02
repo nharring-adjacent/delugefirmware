@@ -1329,8 +1329,7 @@ skipAutoRelease: {}
 cantBeDoingOscSyncForFirstOsc:
 					// Work out pulse width, from parameter. This has no effect if we're not actually using square
 					// waves, but just do it anyway, it's a simple calculation
-					int32_t pulseWidth =
-					    (uint32_t)lshiftAndSaturate<1>(paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s]);
+					int32_t pulseWidth = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 
 					OscType oscType = sound.sources[s].oscType;
 
@@ -2403,6 +2402,7 @@ dontUseCache: {}
 			// mod matrix so envelopes/LFOs reach them for free.
 			int32_t spread = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 			int32_t mix = sourceWaveIndexesLastTime[s];
+			int32_t drift = sound.getUnpatchedParamSet()->getValue(params::UNPATCHED_HYPERSAW_DRIFT);
 
 			int32_t* renderBuffer = oscBuffer;
 			if (stereoBuffer) {
@@ -2410,8 +2410,9 @@ dontUseCache: {}
 				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
 			}
 
-			dsp::renderHypersaw(phaseIncrement, spread, mix, unisonParts[u].sources[s].sawStackPhases, sourceAmplitude,
-			                    amplitudeIncrement, true, renderBuffer, numSamples);
+			dsp::renderHypersaw(phaseIncrement, spread, mix, drift, unisonParts[u].sources[s].sawStackPhases,
+			                    unisonParts[u].sources[s].sawStackDriftPhases, sourceAmplitude, amplitudeIncrement,
+			                    true, renderBuffer, numSamples);
 
 			if (stereoBuffer) {
 				for (int32_t i = 0; i < numSamples; i++) {
@@ -2476,7 +2477,7 @@ dontUseCache: {}
 			    renderBuffer + numSamples; // TODO: we don't really want to be calculating this so early do we?
 
 			// Work out pulse width
-			uint32_t pulseWidth = (uint32_t)lshiftAndSaturate<1>(paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s]);
+			uint32_t pulseWidth = (uint32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 
 			dsp::Oscillator::renderOsc(
 			    sound.sources[s].oscType, sourceAmplitude, renderBuffer, oscBufferEnd, numSamples, phaseIncrement,

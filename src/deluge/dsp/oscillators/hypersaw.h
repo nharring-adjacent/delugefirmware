@@ -33,7 +33,8 @@ namespace deluge::dsp {
 //
 // Uses a degraded 3-saw "core" mode (one side pair plus centre at compensated gain) when
 // AudioEngine::cpuDireness is high, avoiding pop-inducing per-block saw-count changes.
-void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32_t* phases, int32_t amplitude,
-                    int32_t amplitudeIncrement, bool applyAmplitude, int32_t* bufferStart, int32_t numSamples);
+void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, int32_t drift, uint32_t* phases,
+                    uint32_t* driftPhases, int32_t amplitude, int32_t amplitudeIncrement, bool applyAmplitude,
+                    int32_t* bufferStart, int32_t numSamples);
 
 } // namespace deluge::dsp

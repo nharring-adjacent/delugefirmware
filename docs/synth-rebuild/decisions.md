@@ -41,6 +41,20 @@ prose elsewhere in the plan, this file wins** and the other doc is to be correct
   address parameters by **file-string**, not raw index ([doc 06 §1.3](06-programming-surface-sysex-osc.md)),
   so on-disk and on-wire formats are insulated — this is an internal-representation change. Closes review
   item **B3** and the **C2** headroom concern.
+- **Implementation finding (2026-05-30, from first-hand audit of `param_descriptor.h`):** the cost is
+  **larger than the plan estimated**, because `ParamType` is *not* just a typedef — it is bit-packed.
+  `ParamDescriptor` (`modulation/params/param_descriptor.h`) stores a param **plus up to three nested
+  modulation sources** in **four 8-bit lanes of one `uint32_t data`**: low byte = the param
+  (`getJustTheParam() = data & 0xFF`), next byte = source, next = source-of-source, top = source-of-source-
+  of-source, with `0xFF` as the per-lane "absent" sentinel (`setToHaveParamOnly(p) = p | 0xFFFFFF00`,
+  `isJustAParam() = (data & 0x0000FF00) == 0x0000FF00`). Widening params to 16 bits therefore requires
+  **re-packing `ParamDescriptor` into a `uint64_t`** (four 16-bit lanes, `0xFFFF` sentinels) and rewriting
+  every mask/shift in that file and its call sites — *not* just `using ParamType = uint16_t;`. This is the
+  concrete meaning of the in-code warning at `param.h:62` ("some things might also depend on this being
+  exactly uint8_t"). **PatchSource** (the source enum sharing those lanes) must also stay ≤ 8 bits *or*
+  the lanes widen too — interacts with the 32-source bitmask ceiling (doc 02 §4.2). Plan the widening as:
+  (1) re-pack `ParamDescriptor` to 64-bit lanes; (2) flip the `ParamType` typedef; (3) fix array/switch
+  fallout; (4) run the `param.cpp` name round-trip self-check + unit tests. Still preset/SysEx-safe.
 
 ---
 

@@ -10,7 +10,13 @@
 
 This is the **catalog**: every oscillator / sound-source model we intend to implement, grouped by family, each grounded in a citable DSP reference, each costed against the single-core ~400MHz Cortex-A9 / Q1.31 budget from [01](01-platform-constraints.md). It is the marquee deliverable — the thing that makes this firmware a synth with "the broadest sound-source palette in hardware" ([00](00-vision-and-scope.md) pillar 2).
 
-For each model you get: **what it is** (and which classic instrument/module it comes from), the **key DSP technique**, a **reference**, a **CPU cost class**, an **anti-aliasing approach**, and **how it maps onto the Deluge** (extend `OscType`, add a `SynthMode`, add a new Source kind, or reuse existing PolyBLEP / wavetable / DX7 / granular / wavefolder machinery).
+For each model you get: **what it is** (and which classic instrument/module it comes from), the **key DSP technique**, a **reference**, a **CPU cost class**, an **anti-aliasing approach**, and **how it maps onto the Deluge** (extend `OscType`, add a macro sub-model, use the explicit voice routing graph, or reuse existing PolyBLEP / wavetable / DX7 / granular / wavefolder machinery).
+
+Product rule: breadth is intentional. This is allowed to be a flexible, expert-facing instrument with
+more voice options than a simplified commercial synth. But a model is not "shipped" just because the
+DSP compiles: it needs a stable `OscType`/sub-model identity, a 7-seg-safe name, patch/preset
+round-trip, cost-class measurement, and a usable pad-grid/editor path. That keeps the catalogue broad
+without turning the instrument into an unplayable list of algorithms.
 
 Two things to read first, because everything below leans on them:
 
@@ -47,7 +53,15 @@ We cannot put 60+ models into a flat `OscType` enum on a 4-digit 7-segment displ
 
 Trade-off: Tier 1 is maximally discoverable but doesn't scale; Tier 2 scales to dozens of models behind one menu entry but hides them one level down. The Virus TI resolves the same tension with per-osc **modes** (Classic / HyperSaw / WaveTable / Grain / Formant) ([external-01](research/external-01-virus-ti2.md) §1.2) — Tier 2 is our equivalent of those modes. The 7-seg+RGB UX answer is to colour-code the model on the pad grid (green=pitched, red=percussion/noise, blue=physical/resonant, amber=granular; intensity=morph) ([external-05](research/external-05-eurorack-mi-plaits.md); [05](05-performance-ux-7seg.md)).
 
-The macro tier still respects the **2-source hard assumption** ([01](01-platform-constraints.md)): ring mod (`osc1*osc2`, `SynthMode::RINGMOD`) and 2-op FM (`SynthMode::FM`) assume exactly two `VoiceUnisonPartSource`s. Self-contained models (Plaits VA, modal, granular) occupy one source slot and render independently; pair-coupled models (sync, ring, 2-op FM) span both. Any model that internally needs more than 2 oscillators (chord engine, supersaw's 7 saws, modal banks) packs them inside a single source's render — it does not consume extra voice sources. `DX7`/`DxEngine` is the proven template for this: a large self-contained engine behind one `OscType` + a per-voice runtime object pooled by a global engine ([codebase-02](research/codebase-02-oscillators.md) §9).
+Doc 02 raises the fixed voice-source ceiling from 2 to 3, but the macro tier still follows the
+important product/engineering rule: **a self-contained model occupies one source slot**. Ring mod and
+2-op FM move from the old two-source `SynthMode` shape into the explicit `VoiceGraph` routing in doc 02.
+Self-contained models (Plaits VA, modal, granular) render independently inside one slot; pair-coupled
+models (sync, ring, 2-op FM) use the voice routing graph. Any model that internally needs more than
+three oscillators (chord engine, supersaw's 7 saws, modal banks) packs them inside a single source's
+render — it does not consume extra voice sources. `DX7`/`DxEngine` is the proven template for this: a
+large self-contained engine behind one `OscType` + a per-voice runtime object pooled by a global engine
+([codebase-02](research/codebase-02-oscillators.md) §9).
 
 ---
 
@@ -80,7 +94,9 @@ float poly_blep(float t, float dt) {
 
 The in-tree `poly_blep.h` is **single-sided** (`polyBlepPost` value-step, `polyBlampPost` slope-step, `satQ31AfterAdd`) — it cuts ~half the alias energy at a fraction of the 2-point cost, and is the reusable AA primitive for new analog oscs. Sources: Finke — http://www.martin-finke.de/blog/articles/audio-plugins-018-polyblep-oscillator/ ; Tale/KVR reference code — https://www.kvraudio.com/forum/viewtopic.php?t=375517 ; EarLevel BLEP — https://www.earlevel.com/main/2019/04/26/oscillators-the-blep/ ; Välimäki & Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis," IEEE SP Mag 2007 (the rosetta stone tying BLIT/BLEP/minBLEP/DPW together) — https://www.dafx.de/ . Hard sync / minBLEP — Brandt, "Hard Sync Without Aliasing," ICMC 2001, https://www.cs.cmu.edu/~eli/papers/icmc01-hardsync.pdf . DPW — Nam et al. TASLP 2010, https://ccrma.stanford.edu/~jnam/publications/2010_TASLP_diff_poly.pdf . Supersaw — Szabo, https://www.adamszabo.com/internet/adam_szabo_how_to_emulate_the_super_saw.pdf . Production fixed/float references (GPL): Surge XT oscillators — https://github.com/surge-synthesizer/surge ; or the MIT re-release **sst-oscillators** — https://github.com/surge-synthesizer/sst-oscillators-mit . VCV Rack `dsp/minblep.hpp` (BSD) — https://github.com/VCVRack/Rack .
 
-**Ring mod** (`SynthMode::RINGMOD`, `out = osc1*osc2`) is cheap but the product creates sum/diff frequencies that can exceed Nyquist when both inputs are bright — prefer band-limited inputs ([external-03](research/external-03-classic-osc.md)).
+**Ring mod** (the old `SynthMode::RINGMOD`, generalized in doc 02 as explicit ring blocks such as
+`RING_AB` / `RING_BC`) is cheap but the product creates sum/diff frequencies that can exceed Nyquist
+when both inputs are bright — prefer band-limited inputs ([external-03](research/external-03-classic-osc.md)).
 
 ---
 
@@ -100,16 +116,16 @@ Single-cycle frames stored in a table; the oscillator scans/interpolates across 
 
 ## Family C — FM / phase modulation
 
-Two **distinct** facilities already exist and stay distinct — do not conflate ([codebase-02](research/codebase-02-oscillators.md) §9): **2-op** via `SynthMode::FM` (the Deluge's own model: 2 carriers + 2 sine modulators with feedback, `deluge::dsp::SineOsc`, rendered inline in `Voice`), and the **separate 6-op DX7 engine** reached via `OscType::DX7` (the msfa/Dexed lineage in `dsp/dx/`, **Apache-2.0**, with a hand-written NEON kernel `neon_fm_kernel.s`).
+Two **distinct** facilities already exist and stay distinct — do not conflate ([codebase-02](research/codebase-02-oscillators.md) §9): **everyday 2-op FM/PM**, currently expressed through `SynthMode::FM` and moved by doc 02 into the explicit `VoiceGraph` FM routes, and the **separate 6-op DX7 engine** reached via `OscType::DX7` (the msfa/Dexed lineage in `dsp/dx/`, **Apache-2.0**, with a hand-written NEON kernel `neon_fm_kernel.s`).
 
 | Model | Origin | DSP technique | Reference | CPU | Anti-aliasing | Deluge mapping |
 |-------|--------|--------------|-----------|-----|--------------|----------------|
-| 2-op FM / PM | Classic 2-operator | source1 phase-modulates source2; carriers + sine modulators + feedback | [codebase-02](research/codebase-02-oscillators.md) §9a | cheap | keep ratios moderate; oversample at extreme index | existing `SynthMode::FM` — polish + UX |
+| 2-op FM / PM | Classic 2-operator | source1 phase-modulates source2; carriers + sine modulators + feedback | [codebase-02](research/codebase-02-oscillators.md) §9a | cheap | keep ratios moderate; oversample at extreme index | retire `SynthMode::FM` as a global mode; expose as `VoiceGraph` FM routes (doc 02) |
 | 6-op DX7 | Yamaha DX7 | 6 sine operators, **32 algorithms** (`fm_core.h`), per-op envelopes, op feedback; selectable mkI vs modern core | Chowning JAES 1973; Dexed/msfa | heavy | sines inherently band-limited; feedback path needs care | existing `OscType::DX7` (`DxPatch`/`DxVoice`/`DxEngine`); expose all 32 algorithms |
 | DX7 cartridge import | DX7 sysex | parse 32-voice `.syx` banks → patch (`storage/DX7Cartridge`) | [codebase-02](research/codebase-02-oscillators.md) §9 | n/a (load-time) | n/a | extend the existing DX7 sysex path |
 | **Feedback FM** | DX op feedback; chaos | operator feeds its own (delayed) output into its phase — controllable noise/chaos | [external-04](research/external-04-physical-west-experimental.md) §5b | cheap | 1-sample delay in loop; clamp index | a feedback-depth param; the DX engine already implements op feedback — expose 1-op feedback as a primitive mode |
 
-**Anti-aliasing for FM** is mostly index discipline: very high modulation index spreads energy past Nyquist. Oversample 2× only at extreme index, or limit index vs. carrier frequency ([external-06](research/external-06-dsp-resources-embedded.md) (d)). The "log-domain gain + single sine LUT" trick is what makes 6-op affordable at polyphony (msfa `sin.cc`/`exp2.cc`). MiniDexed proves the engine runs polyphonically on bare-metal ARM — https://github.com/probonopd/MiniDexed . MI's Plaits ships a clean-room **MIT** 6-op core (`plaits/dsp/fm/`) worth diffing against ours ([external-05](research/external-05-eurorack-mi-plaits.md) engine 19). UX open question: whether to unify 2-op `SynthMode::FM` and 6-op `OscType::DX7` under one FM page.
+**Anti-aliasing for FM** is mostly index discipline: very high modulation index spreads energy past Nyquist. Oversample 2× only at extreme index, or limit index vs. carrier frequency ([external-06](research/external-06-dsp-resources-embedded.md) (d)). The "log-domain gain + single sine LUT" trick is what makes 6-op affordable at polyphony (msfa `sin.cc`/`exp2.cc`). MiniDexed proves the engine runs polyphonically on bare-metal ARM — https://github.com/probonopd/MiniDexed . MI's Plaits ships a clean-room **MIT** 6-op core (`plaits/dsp/fm/`) worth diffing against ours ([external-05](research/external-05-eurorack-mi-plaits.md) engine 19). UX open question: whether to present 2-op `VoiceGraph` FM and 6-op `OscType::DX7` under one FM page.
 
 ---
 

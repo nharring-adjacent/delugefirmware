@@ -609,6 +609,8 @@ HorizontalMenuGroup filtersMenuGroup{{&lpfMenu, &hpfMenu, &routingHorizontal}};
 
 // FX ----------------------------------------------------------------------------------------
 fx::Clipping clippingMenu{STRING_FOR_SATURATION};
+UnpatchedParam saturationMenu{STRING_FOR_SATURATION, params::UNPATCHED_SATURATION, RenderingStyle::BAR};
+UnpatchedParam driftMenu{STRING_FOR_DRIFT, params::UNPATCHED_HYPERSAW_DRIFT, RenderingStyle::BAR};
 UnpatchedParam srrMenu{STRING_FOR_DECIMATION, params::UNPATCHED_SAMPLE_RATE_REDUCTION, RenderingStyle::BAR};
 UnpatchedParam bitcrushMenu{STRING_FOR_BITCRUSH, params::UNPATCHED_BITCRUSHING, RenderingStyle::BAR};
 patched_param::Integer foldMenu{STRING_FOR_WAVEFOLD, STRING_FOR_WAVEFOLD, params::LOCAL_FOLD, RenderingStyle::BAR};
@@ -617,9 +619,11 @@ HorizontalMenu soundDistortionMenu{
     STRING_FOR_DISTORTION,
     {
         &clippingMenu,
+        &saturationMenu,
         &bitcrushMenu,
         &srrMenu,
         &foldMenu,
+        &driftMenu,
     },
 };
 

@@ -84,6 +84,7 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 				// phase-locked, otherwise Spread=0 would comb-filter itself into a thin whistle.
 				for (int32_t i = 0; i < 9; ++i) {
 					sawStackPhases[i] = oscPos;
+					sawStackDriftPhases[i] = CONG;
 				}
 			}
 		}
@@ -100,6 +101,9 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 			for (int32_t i = 0; i < 7; ++i) {
 				sawStackPhases[i] = base + (uint32_t)i * 0x9E3779B9u;
 			}
+			// Reset HPF state (slots 7 and 8) to avoid start-of-note DC bursts.
+			sawStackPhases[7] = 0;
+			sawStackPhases[8] = 0;
 		}
 	}
 

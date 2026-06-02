@@ -18,6 +18,7 @@
 #include "hypersaw.h"
 #include "band_limited_saw.h"
 #include "util/fixedpoint.h"
+#include "util/waves.h"
 #include <algorithm>
 #include <cmath>
 
@@ -52,40 +53,14 @@ constexpr int32_t kDetuneAtFullSpread[kNumHypersawSaws] = {
     140866000,  // +4 -> +110 cents
 };
 
-[[gnu::always_inline]] inline uint32_t absParam(int32_t value) {
-	if (value == INT32_MIN) {
-		return 0x80000000u;
-	}
-	return value < 0 ? (uint32_t)-value : (uint32_t)value;
-}
-
 [[gnu::always_inline]] inline int32_t paramToQ31Norm(int32_t value) {
-	uint32_t absValue = absParam(value);
-	if (absValue >= 0x40000000u) {
-		return 0x7FFFFFFF;
-	}
-	return (int32_t)(absValue << 1);
+	// Unidirectional mapping: map bipolar Deluge param [-2^31, 2^31-1] to [0, 2^31-1].
+	uint32_t u = (uint32_t)value + 0x80000000u;
+	return (int32_t)(u >> 1);
 }
 
 [[gnu::always_inline]] inline int32_t q31ToQ15(int32_t value) {
-	return std::min<int32_t>((int32_t)(((int64_t)value + 32767) >> 16), kQ15One);
-}
-
-[[gnu::always_inline]] inline int32_t smoothstepQ15(int32_t value) {
-	int32_t v2 = (int32_t)(((int64_t)value * value) >> 15);
-	int32_t v3 = (int32_t)(((int64_t)v2 * value) >> 15);
-	return std::clamp<int32_t>(3 * v2 - 2 * v3, 0, kQ15One);
-}
-
-int32_t rampSegmentQ15(int32_t value, int32_t start, int32_t end) {
-	if (value <= start) {
-		return 0;
-	}
-	if (value >= end) {
-		return kQ15One;
-	}
-	int32_t t = (int32_t)(((int64_t)(value - start) * kQ15One) / (end - start));
-	return smoothstepQ15(t);
+	return (int32_t)(((int64_t)value + 32767) >> 16);
 }
 
 // Scale a detune ratio by the spread param. Both inputs are Q31; output is Q31.
@@ -109,21 +84,17 @@ int32_t rampSegmentQ15(int32_t value, int32_t start, int32_t end) {
 	return (int32_t)v;
 }
 
+// Linear mix scaling for predictable resolution.
 void computeWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[kNumHypersawSaws]) {
-	int32_t mixQ15 = q31ToQ15(mixNorm);
-
 	float raw[kNumHypersawSaws] = {};
 	raw[kCentreSaw] = 1.0f;
 
-	const float pair1 = rampSegmentQ15(mixQ15, 0, 8192) * (1.0f / (float)kQ15One);
-	const float pair2 = rampSegmentQ15(mixQ15, 8192, 16384) * (1.0f / (float)kQ15One);
-	const float pair3 = rampSegmentQ15(mixQ15, 16384, 24576) * (1.0f / (float)kQ15One);
-	const float pair4 = rampSegmentQ15(mixQ15, 24576, kQ15One) * (1.0f / (float)kQ15One);
-
-	raw[3] = raw[5] = pair1;
-	raw[2] = raw[6] = pair2;
-	raw[1] = raw[7] = pair3;
-	raw[0] = raw[8] = pair4;
+	// Distribute side saw density linearly across the mix knob range.
+	float mixF = (float)mixNorm * (1.0f / 2147483647.0f);
+	raw[3] = raw[5] = std::clamp(mixF * 4.0f, 0.0f, 1.0f);
+	raw[2] = raw[6] = std::clamp(mixF * 4.0f - 1.0f, 0.0f, 1.0f);
+	raw[1] = raw[7] = std::clamp(mixF * 4.0f - 2.0f, 0.0f, 1.0f);
+	raw[0] = raw[8] = std::clamp(mixF * 4.0f - 3.0f, 0.0f, 1.0f);
 
 	float sum = 0.0f;
 	float sumSquares = 0.0f;
@@ -135,7 +106,9 @@ void computeWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[k
 	const float coherentNorm = 1.0f / sum;
 	const float rmsNorm = 1.0f / std::sqrt(sumSquares);
 	const float spreadF = (float)spreadNorm * (1.0f / 2147483647.0f);
-	const float norm = coherentNorm + (rmsNorm - coherentNorm) * spreadF;
+	// Virus TI "Spread Makeup": favor RMS normalization more strongly as spread increases,
+	// but with an extra gain boost to keep the "wall of sound" thick.
+	const float norm = (coherentNorm + (rmsNorm - coherentNorm) * spreadF) * (1.0f + 0.5f * spreadF);
 
 	for (int32_t i = 0; i < kNumHypersawSaws; ++i) {
 		weightsQ15[i] = (int32_t)std::lround(raw[i] * norm * (float)kQ15One);
@@ -143,14 +116,15 @@ void computeWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[k
 }
 
 void computeDireWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ15)[3]) {
-	const float side = smoothstepQ15(q31ToQ15(mixNorm)) * (1.0f / (float)kQ15One);
+	float mixF = (float)mixNorm * (1.0f / 2147483647.0f);
+	const float side = mixF;
 	const float raw[3] = {side, 1.0f, side};
 	const float sum = raw[0] + raw[1] + raw[2];
 	const float sumSquares = raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2];
 	const float coherentNorm = 1.0f / sum;
 	const float rmsNorm = 1.0f / std::sqrt(sumSquares);
 	const float spreadF = (float)spreadNorm * (1.0f / 2147483647.0f);
-	const float norm = coherentNorm + (rmsNorm - coherentNorm) * spreadF;
+	const float norm = (coherentNorm + (rmsNorm - coherentNorm) * spreadF) * (1.0f + 0.3f * spreadF);
 
 	for (int32_t i = 0; i < 3; ++i) {
 		weightsQ15[i] = (int32_t)std::lround(raw[i] * norm * (float)kQ15One);
@@ -159,17 +133,34 @@ void computeDireWeights(int32_t spreadNorm, int32_t mixNorm, int32_t (&weightsQ1
 
 } // namespace
 
-void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32_t* phases, int32_t amplitude,
-                    int32_t amplitudeIncrement, bool applyAmplitude, int32_t* bufferStart, int32_t numSamples) {
+void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, int32_t drift, uint32_t* phases,
+                    uint32_t* driftPhases, int32_t amplitude, int32_t amplitudeIncrement, bool applyAmplitude,
+                    int32_t* bufferStart, int32_t numSamples) {
 	AudioEngine::logAction("Osc:Hypersaw");
 
 	const int32_t spreadNorm = paramToQ31Norm(spread);
 	const int32_t mixNorm = paramToQ31Norm(mix);
+	const int32_t driftNorm = paramToQ31Norm(drift);
 	const bool direMode = AudioEngine::cpuDireness >= 4;
+
+	// Drift speeds for each of the 9 saws. Slow, non-harmonic primes/irrationals.
+	static constexpr uint32_t kDriftSpeeds[kNumHypersawSaws] = {
+	    123456, 234567, 345678, 456789, 567890, 678901, 789012, 890123, 901234,
+	};
 
 	uint32_t perSawIncrement[kNumHypersawSaws];
 	for (int32_t i = 0; i < kNumHypersawSaws; ++i) {
 		int32_t detune = scaleDetune(kDetuneAtFullSpread[i], spreadNorm);
+
+		// Apply drift: slow sinusoidal deviation of the per-saw frequency.
+		if (driftNorm > 0) {
+			driftPhases[i] += kDriftSpeeds[i] * (uint32_t)numSamples;
+			int32_t driftSine = getSine(driftPhases[i]);
+			// 0.2% max drift at full knob.
+			int32_t driftAmount = (int32_t)(((int64_t)driftSine * driftNorm) >> 32);
+			detune += driftAmount >> 4;
+		}
+
 		perSawIncrement[i] = applyDetune(phaseIncrement, detune);
 	}
 
@@ -188,7 +179,7 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 				int32_t saw = bandLimitedSawQ27(phases[sawIndex], perSawIncrement[sawIndex]);
 				weighted += (int64_t)saw * direWeightsQ15[k];
 			}
-			int32_t mixed = satToQ31((weighted >> 15) << 4);
+			int32_t mixed = satToQ31((weighted >> 15) << 3);
 
 			if (applyAmplitude) {
 				amplitudeNow += amplitudeIncrement;
@@ -217,7 +208,7 @@ void renderHypersaw(uint32_t phaseIncrement, int32_t spread, int32_t mix, uint32
 			int32_t saw = bandLimitedSawQ27(phases[k], perSawIncrement[k]);
 			weighted += (int64_t)saw * weightsQ15[k];
 		}
-		int32_t mixed = satToQ31((weighted >> 15) << 4);
+		int32_t mixed = satToQ31((weighted >> 15) << 3);
 
 		if (applyAmplitude) {
 			amplitudeNow += amplitudeIncrement;
