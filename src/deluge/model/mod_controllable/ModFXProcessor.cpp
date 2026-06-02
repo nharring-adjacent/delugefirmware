@@ -252,11 +252,11 @@ StereoSample ModFXProcessor::processOneFreqShiftSample(StereoSample sample, int3
 	static constexpr int32_t b1[3] = {347372236, 1574175515, 2030113945};
 	static constexpr int32_t b2[3] = {1029505803, 1881662970, 2097011985};
 
-	auto processAPF = [](int32_t x, uint32_t& xp, uint32_t& yp, int32_t a) {
-		int32_t diff = (int32_t)yp - x;
-		int32_t y = (multiply_32x32_rshift32_rounded(a, diff) << 1) + (int32_t)xp;
-		xp = (uint32_t)x;
-		yp = (uint32_t)y;
+	auto processAPF = [](int32_t x, int32_t& xp, int32_t& yp, int32_t a) {
+		int32_t diff = yp - x;
+		int32_t y = (multiply_32x32_rshift32_rounded(a, diff) << 1) + xp;
+		xp = x;
+		yp = y;
 		return y;
 	};
 
