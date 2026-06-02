@@ -246,8 +246,8 @@ def main() -> None:
             ),
             (
                 "HSAW",
-                "9-saw stack with centre saw retained",
-                "PULSE WIDTH is detune spread; Wave-index is density",
+                "9-saw stack with centre saw retained; now with analog drift",
+                "PULSE WIDTH is detune spread; Wave-index is density; DRFT param in menu",
             ),
             (
                 "SSAW",
@@ -312,8 +312,8 @@ def main() -> None:
             ),
             (
                 "HSAW",
-                "detune spread for the 9 saws",
-                "density: centre only to four detuned side pairs; centre remains",
+                "detune spread for the 9 saws; analog drift added",
+                "density: centre only to side pairs; DRFT param in menu",
             ),
             (
                 "SSAW",

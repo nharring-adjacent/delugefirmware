@@ -5,6 +5,9 @@
 ## c1.3.0
 
 ### Sound Engine
+- Added a Frequency Shifter Mod FX (FRQS) using a 6th-order Hilbert transform for metallic and inharmonic textures
+- Added a high-quality anti-aliased tanh Soft Clipper (SATU) to the Distortion menu
+- Enhanced Hypersaw (HSAW) with a new Drift (DRFT) parameter to simulate analog oscillator instability
 - Added a Warbler fx and a warble LFO to synths/kits/kit rows/song/audio clips
 - Added a boss/roland style Dimension effect
 - Made grain much faster and updated controls

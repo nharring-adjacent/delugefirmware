@@ -793,6 +793,12 @@ and a comb filter. Controls are the normal rate/depth/feedback/offset.
 #### 4.2.10 Launch Exclusively
 - ([#3213]) A new option, 'Launch Exclusively', isolates a clip section from all other launch activity. This option is found to the left of option 'Launch non-exclusively' when selecting the section's number of repetitions. As a complement to non-exclusive sections that arm and turn off when another section is launched, exclusive sections remain independant and continue playing.
 
+#### 4.2.11 - Frequency Shifter
+- New `FREQ SHIFT` (`FRQS`) added to Mod FX. It provides bipolar frequency shifting using a 6th-order Hilbert transform. Unlike a pitch shifter, this moves all frequencies by a fixed Hz amount, resulting in metallic and inharmonic textures. `MOD RATE` sets the shift amount, and `MOD DEPTH` controls the wet/dry mix.
+
+#### 4.2.12 - Soft Clipper (Saturation)
+- A new type-independent saturation stage (`SATU`) has been added to the **Distortion** menu for both individual synth patches and global processing. It uses a high-quality anti-aliased `tanh` curve to provide warm, tube-like saturation that thickens the sound and rounds off peaks smoothly.
+
 ### 4.3 - Instrument Clip View - General Features
 
 These features were added to the Instrument Clip View and affect Synth, Kit and MIDI instrument clip types.
@@ -1263,8 +1269,9 @@ as an oscillator type within the subtractive engine, so it can be combined with 
       `WAVE POSITION` adds a DC offset for asymmetric folding and extra even harmonics. It rewards
       modulating the fold amount.
     - **Hypersaw** (`HSAW`) - a band-limited nine-saw stack inspired by the Access Virus style.
-      `PULSE WIDTH` sets the detune spread of the stack; `Wave-index` sets density, moving from the
-      lone centre saw toward four detuned side pairs while keeping the centre saw present.
+      `PULSE WIDTH` sets the detune spread of the stack; `Wave-index` sets density. **Enhanced with analog drift**:
+      a new `DRIFT` (`DRFT`) parameter applies independent, slow-moving frequency deviations to each saw, 
+      simulating analog instability and thickening the sound.
     - **Supersaw** (`SSAW`) - a band-limited seven-saw stack inspired by the Roland style.
       `PULSE WIDTH` sets the per-saw detune; `Wave-index` sets side mix, moving from the lone centre
       saw toward the full six-side-saw stack while keeping the centre saw present.
