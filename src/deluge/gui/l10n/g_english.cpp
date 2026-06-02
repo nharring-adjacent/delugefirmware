@@ -134,6 +134,7 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_MIDILOOPBACK, "MIDI Loopback"},
         {STRING_FOR_DECIMATION, "DECIMATION"},
         {STRING_FOR_BITCRUSH, "Bitcrush"},
+        {STRING_FOR_CLIP, "Clip"},
         {STRING_FOR_SATURATION_SHORT, "Sat"},
         {STRING_FOR_DRIFT, "Drift"},
         {STRING_FOR_FREQ_SHIFT, "Freq shift"},
