@@ -151,20 +151,12 @@ constexpr int32_t kNumTables = sizeof(kAllTables) / sizeof(PresetTable);
 
 q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain,
                                q31_t tableIndexQ31) {
-	// Frequency knob → overall formant shift.
+	// Frequency knob → overall formant shift in [0.25x, 4.0x] (two octaves each way).
 	if (frequency != lastFreq_ || cachedFreqShift_ <= 0.0f) {
-		curveFrequency(frequency);
-		float tanned = (float)tannedFrequency / 131072.0f;
-		float freqHz = std::atan(tanned) * (float)kSampleRate / (float)M_PI;
-
-		// Map the cutoff frequency to a formant shift multiplier.
-		// A center frequency of 1000 Hz provides a 1.0x shift (unaltered vowel presets).
-		// This ensures the shift tracks 1V/Octave modulations naturally like an LPF.
-		cachedFreqShift_ = freqHz / 1000.0f;
-		if (cachedFreqShift_ < 0.1f) {
-			cachedFreqShift_ = 0.1f;
-		}
-
+		// Removed lshiftAndSaturate<5> bug.
+		float fNorm = (float)frequency / (float)ONE_Q31;
+		fNorm = std::clamp(fNorm, 0.f, 1.f);
+		cachedFreqShift_ = std::pow(4.0f, fNorm * 2.0f - 1.0f);
 		lastFreq_ = frequency;
 	}
 	const float freqShift = cachedFreqShift_;
