@@ -81,15 +81,16 @@ namespace deluge::dsp::filter {
 }
 
 q31_t CombFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
-	// Frequency knob → delay length. Removed lshiftAndSaturate<5> bug.
-	float fNorm = (float)frequency / (float)ONE_Q31;
-	fNorm = std::clamp(fNorm, 0.f, 1.f);
+	// Frequency knob → delay length.
+	curveFrequency(frequency);
+	float tanned = (float)tannedFrequency / 131072.0f;
+	float freqHz = std::atan(tanned) * (float)kSampleRate / (float)M_PI;
+
+	if (freqHz < 86.0f) {
+		freqHz = 86.0f;
+	}
 
 	// Map to delay length [2.0, 511.0] samples.
-	constexpr float kMinHz = 86.f;
-	constexpr float kMaxHz = 22050.f;
-	constexpr float kRatio = kMaxHz / kMinHz;
-	float freqHz = kMinHz * std::pow(kRatio, fNorm);
 	float delaySamples = (float)kSampleRate / freqHz;
 	if (delaySamples > (float)kMaxDelay - 1.0f) {
 		delaySamples = (float)kMaxDelay - 1.0f;
