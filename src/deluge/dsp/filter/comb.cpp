@@ -28,18 +28,22 @@ void logAudioAction(char const* string, const char* file, int line);
 namespace deluge::dsp::filter {
 
 [[gnu::always_inline]] inline q31_t CombFilter::doComb(q31_t input, q31_t* buffer, int32_t& idx, q31_t& filterstore) {
-	// 1. Interpolated read from delay line.
-	float readIdx = (float)idx - delaySamples;
-	if (readIdx < 0.0f) {
-		readIdx += (float)kMaxDelay;
+	// 1. Interpolated read from delay line using fixed point (Q16.16).
+	q31_t idxQ16 = idx << 16;
+	q31_t readIdxQ16 = idxQ16 - delaySamplesQ16;
+	if (readIdxQ16 < 0) {
+		readIdxQ16 += (kMaxDelay << 16);
 	}
-	int32_t i1 = (int32_t)readIdx;
+
+	int32_t i1 = readIdxQ16 >> 16;
 	int32_t i2 = (i1 + 1 == kMaxDelay) ? 0 : i1 + 1;
-	float frac = readIdx - (float)i1;
+
+	// Extract the fractional part (lower 16 bits), scale it to Q31 for our standard multiply routine
+	q31_t fracQ31 = (readIdxQ16 & 0xFFFF) << 15;
 
 	q31_t s1 = buffer[i1];
 	q31_t s2 = buffer[i2];
-	q31_t tapped = s1 + (q31_t)(frac * (float)(s2 - s1));
+	q31_t tapped = s1 + (multiply_32x32_rshift32_rounded(s2 - s1, fracQ31) << 1);
 
 	// 2. Damping (1-pole LP) on the tapped signal.
 	filterstore = (multiply_32x32_rshift32_rounded(tapped, damp2) //<
@@ -86,13 +90,14 @@ q31_t CombFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*
 	constexpr float kMaxHz = 22050.f;
 	constexpr float kRatio = kMaxHz / kMinHz;
 	float freqHz = kMinHz * std::pow(kRatio, fNorm);
-	delaySamples = (float)kSampleRate / freqHz;
+	float delaySamples = (float)kSampleRate / freqHz;
 	if (delaySamples > (float)kMaxDelay - 1.0f) {
 		delaySamples = (float)kMaxDelay - 1.0f;
 	}
 	else if (delaySamples < 2.0f) {
 		delaySamples = 2.0f;
 	}
+	delaySamplesQ16 = (q31_t)(delaySamples * 65536.0f);
 
 	// Resonance knob → feedback (bipolar). Removed lshiftAndSaturate<2> bug.
 	constexpr q31_t kMaxFeedback = ONE_Q31 - (1 << 24);

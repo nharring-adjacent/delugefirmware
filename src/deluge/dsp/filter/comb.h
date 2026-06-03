@@ -63,10 +63,10 @@ private:
 	int32_t idxL;
 	int32_t idxR;
 
-	float delaySamples; // active delay length, in samples, shared L/R
-	q31_t feedback;     // Q31
-	q31_t damp1;        // Q31
-	q31_t damp2;        // Q31, = ONE_Q31 - damp1
+	q31_t delaySamplesQ16; // active delay length, Q16.16 format, shared L/R
+	q31_t feedback;        // Q31
+	q31_t damp1;           // Q31
+	q31_t damp2;           // Q31, = ONE_Q31 - damp1
 };
 
 } // namespace deluge::dsp::filter
