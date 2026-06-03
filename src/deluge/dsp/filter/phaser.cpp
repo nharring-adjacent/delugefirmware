@@ -65,15 +65,19 @@ namespace deluge::dsp::filter {
 }
 
 q31_t PhaserFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
-	curveFrequency(frequency);
+	// Map the frequency knob (0..Q31) to an allpass coefficient 'a'.
+	// A phaser needs its notches to sweep through the audible range.
+	// We map the knob to a target frequency in Hz and then to 'a'.
+	float fNorm = (float)frequency / (float)ONE_Q31;
+	fNorm = std::clamp(fNorm, 0.f, 1.f);
 
-	// 1st-order allpass coefficient: a = (1 - tan(ω/2)) / (1 + tan(ω/2)).
-	// curveFrequency() already produced `fc` (close to ω·k for some k) and
-	// `tannedFrequency` (q17 representation of tan(ω)). We approximate the
-	// formula in float — runs once per render block, so the cost is fine.
-	float tanned = (float)tannedFrequency / (float)(1 << 17);
+	// Logarithmic frequency mapping from ~100Hz to ~16kHz
+	float freqHz = 100.0f * std::pow(160.0f, fNorm);
+	float w0 = 2.0f * (float)M_PI * freqHz / (float)kSampleRate;
+	float tanned = std::tan(w0 * 0.5f);
 	float aF = (1.0f - tanned) / (1.0f + tanned);
-	// Clamp to safe Q31 range; extreme high freqs push aF below -1 in theory.
+
+	// Clamp to safe Q31 range.
 	if (aF > 0.999f) {
 		aF = 0.999f;
 	}
