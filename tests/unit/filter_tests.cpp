@@ -213,10 +213,6 @@ TEST(FilterTests, PhaserSweepsAudiblyAcrossKnobRange) {
 	Buffer buf;
 	fillNoise(buf);
 
-	// We'll track the 'a' coefficient indirectly by checking the output energy
-	// of a swept sine or noise, but since we have access to 'a' only in the impl,
-	// let's just ensure configure doesn't crash and returns different gains if any.
-
 	f.configure(0, INT32_MAX, FilterMode::PHASER, 0, INT32_MAX);
 	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
 	int64_t energyLow = buf.sumSquares();
@@ -230,9 +226,108 @@ TEST(FilterTests, PhaserSweepsAudiblyAcrossKnobRange) {
 	int64_t energyHigh = buf.sumSquares();
 
 	// Output energy should change as notches move through the noise spectrum.
-	// This is a weak check but ensures the filter is active.
 	CHECK(energyLow != energyMid);
 	CHECK(energyMid != energyHigh);
+}
+
+TEST(FilterTests, PhaserResonanceIncreasesFeedback) {
+	deluge::dsp::filter::PhaserFilter f{};
+	f.reset(false);
+	Buffer buf;
+	buf.clear();
+	buf.data[0] = INT32_MAX / 4; // impulse
+
+	// No feedback
+	f.configure(INT32_MAX / 2, 0, FilterMode::PHASER, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyLow = buf.sumSquares();
+
+	// High feedback (morph)
+	buf.clear();
+	buf.data[0] = INT32_MAX / 4;
+	f.reset(false);
+	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::PHASER, INT32_MAX / 2, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyHigh = buf.sumSquares();
+
+	CHECK(energyHigh > energyLow);
+}
+
+TEST(FilterTests, CombDampingReducesHighFrequencyTail) {
+	deluge::dsp::filter::CombFilter f{};
+	Buffer buf;
+
+	// No damping (morph = 0)
+	buf.clear();
+	buf.data[0] = INT32_MAX / 4;
+	buf.data[1] = -INT32_MAX / 4; // high freq impulse pair
+	f.reset(false);
+	f.configure(ONE_Q31 - (ONE_Q31 / 4), INT32_MAX / 2, FilterMode::COMB, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	// Only sum energy from sample 10 onwards to ignore the initial impulse
+	int64_t energyNoDamp = 0;
+	for (int i = 10; i < kSamples; ++i) {
+		int64_t v = buf.data[i];
+		energyNoDamp += (v * v) >> 16;
+	}
+
+	// High damping (morph = max)
+	buf.clear();
+	buf.data[0] = INT32_MAX / 4;
+	buf.data[1] = -INT32_MAX / 4;
+	f.reset(false);
+	f.configure(ONE_Q31 - (ONE_Q31 / 4), INT32_MAX / 2, FilterMode::COMB, INT32_MAX - 1, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyDamp = 0;
+	for (int i = 10; i < kSamples; ++i) {
+		int64_t v = buf.data[i];
+		energyDamp += (v * v) >> 16;
+	}
+
+	// Damping should reduce total energy of the impulse response tail
+	CHECK(energyDamp < energyNoDamp);
+}
+
+TEST(FilterTests, FormantTableSelectionChangesSpectrum) {
+	deluge::dsp::filter::FormantFilter f1{}, f2{};
+	f1.reset(false);
+	f2.reset(false);
+	Buffer b1, b2;
+	fillNoise(b1);
+	fillNoise(b2);
+
+	// Table 0 at start of morph
+	f1.setConfig(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, 0, INT32_MAX, -INT32_MAX);
+	// Table 1 at end of morph
+	f2.setConfig(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, INT32_MAX - 1, INT32_MAX, INT32_MAX - 1);
+
+	f1.filterMono(b1.ptr(), b1.ptr() + kSamples, 1);
+	f2.filterMono(b2.ptr(), b2.ptr() + kSamples, 1);
+
+	CHECK(b1.sumSquares() != b2.sumSquares());
+}
+
+TEST(FilterTests, FormantResonanceSharpensFormants) {
+	deluge::dsp::filter::FormantFilter f{};
+	Buffer buf;
+
+	// Low resonance
+	fillNoise(buf);
+	f.reset(false);
+	f.configure(INT32_MAX / 2, 0, FilterMode::FORMANT, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyLow = buf.sumSquares();
+
+	// High resonance
+	fillNoise(buf);
+	f.reset(false);
+	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::FORMANT, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyHigh = buf.sumSquares();
+
+	// Higher resonance BP filters usually pass less total energy from white noise
+	// because they are narrower.
+	CHECK(energyHigh < energyLow);
 }
 
 TEST(FilterTests, FormantPassesAudio) {

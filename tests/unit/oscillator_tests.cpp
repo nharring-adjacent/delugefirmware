@@ -305,6 +305,82 @@ TEST(OscillatorTests, PhaseDistortionCorrectionStaysBoundedAtExtremeSettings) {
 	CHECK(buf.hasFinite());
 }
 
+TEST(OscillatorTests, PhaseDistortionDcwChangesWaveform) {
+	Buffer clean;
+	Buffer distorted;
+	// Saw shape
+	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForA4, 0, INT32_MAX, 0, false, clean.ptr(),
+	                                   kSamples);
+	deluge::dsp::renderPhaseDistortion(CzShape::SAW, 0, phaseIncrementForA4, INT32_MAX / 2, INT32_MAX, 0, false,
+	                                   distorted.ptr(), kSamples);
+
+	CHECK(clean.sumSquares() > 0);
+	CHECK(distorted.sumSquares() > 0);
+	// DCW should significantly change the harmonic content/energy
+	CHECK(clean.sumSquares() != distorted.sumSquares());
+}
+
+TEST(OscillatorTests, PhaseDistortionAllShapesProduceAudio) {
+	Buffer buf;
+	CzShape shapes[] = {CzShape::SAW, CzShape::SQUARE, CzShape::PULSE, CzShape::SINE_PULSE, CzShape::RESO_SAW};
+	for (int32_t i = 0; i < 5; ++i) {
+		buf.clear();
+		deluge::dsp::renderPhaseDistortion(shapes[i], 0, phaseIncrementForA4, INT32_MAX / 2, INT32_MAX, 0, false,
+		                                   buf.ptr(), kSamples);
+		CHECK(buf.sumSquares() > 0);
+		CHECK(buf.hasFinite());
+	}
+}
+
+TEST(OscillatorTests, WavefolderDCOffsetShiftsFolding) {
+	Buffer noOffset;
+	Buffer withOffset;
+	deluge::dsp::renderWavefolder(0, phaseIncrementForA4, INT32_MAX / 2, 0, INT32_MAX, 0, false, noOffset.ptr(),
+	                              kSamples);
+	deluge::dsp::renderWavefolder(0, phaseIncrementForA4, INT32_MAX / 2, INT32_MAX / 4, INT32_MAX, 0, false,
+	                              withOffset.ptr(), kSamples);
+
+	CHECK(noOffset.sumSquares() > 0);
+	CHECK(withOffset.sumSquares() > 0);
+	CHECK(noOffset.sumSquares() != withOffset.sumSquares());
+}
+
+TEST(OscillatorTests, HypersawDriftAddsMovement) {
+	std::array<uint32_t, 9> phases1{};
+	std::array<uint32_t, 9> phases2{};
+	std::array<uint32_t, 9> driftPhases1{};
+	std::array<uint32_t, 9> driftPhases2{};
+	Buffer buf1, buf2;
+
+	// Render one block
+	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0, INT32_MAX / 2, INT32_MAX / 2, phases1.data(),
+	                            driftPhases1.data(), INT32_MAX, 0, false, buf1.ptr(), kSamples);
+
+	// Drift should have moved the driftPhases
+	for (int i = 0; i < 9; ++i) {
+		CHECK(driftPhases1[i] != 0);
+	}
+
+	// Render another block with same base phases but updated drift
+	phases2 = phases1;
+	driftPhases2 = driftPhases1;
+	deluge::dsp::renderHypersaw(phaseIncrementForA4, 0, INT32_MAX / 2, INT32_MAX / 2, phases2.data(),
+	                            driftPhases2.data(), INT32_MAX, 0, false, buf2.ptr(), kSamples);
+
+	CHECK(buf1.sumSquares() != buf2.sumSquares());
+}
+
+TEST(OscillatorTests, SupersawStereoHasIndependentLRSides) {
+	std::array<uint32_t, 9> phases{};
+	spreadSawPhases(phases);
+	StereoBuffer buf;
+	// Mix side saws in
+	deluge::dsp::renderSupersaw(phaseIncrementForA4, INT32_MAX / 4, INT32_MAX / 2, phases.data(), INT32_MAX, 0, false,
+	                            true, buf.ptr(), kSamples);
+
+	CHECK(buf.anyChannelDiffers());
+}
+
 TEST(OscillatorTests, WavefolderRespondsToDrive) {
 	Buffer clean;
 	Buffer folded;
