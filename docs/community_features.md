@@ -711,10 +711,17 @@ In `KEYBOARD VIEW`, macros are available as a sidebar control.
 - Three new filter models join the ladder and SVF filters in the `LPF MODE` and `HPF MODE` menus. They are
   selected the same way and use the same third-parameter pad (the pad under `dB/OCT`):
     - **Formant** (`FRMT`) - a vowel filter built from parallel bandpass formants. Its third parameter,
-      `VOWEL`, morphs smoothly through the five cardinal vowels (**U-O-A-E-I**) - providing a deliberate 
-      and expressive path through vocal timbres. `FREQUENCY` shifts all the formants together; 
-      `RESONANCE` now features a significantly increased range to allow for sharper, more aggressive 
+      `VOWEL`, morphs smoothly between the presets in the active table. `FREQUENCY` shifts all the formants 
+      together; `RESONANCE` features a significantly increased range to allow for sharper, more aggressive 
       vocal character. Available in both the LPF and HPF slots.
+      - **Vowel Table Selection:** The Formant filter now supports multiple preset tables! When the filter 
+        is set to `FRMT`, a new `TABL` parameter appears in the filter menu. You can choose between:
+        - `0`: Cardinal Vowels (U-O-A-E-I) - providing a deliberate and expressive path through vocal timbres.
+        - `1`: Fricatives (/v/, /sh/, /f/, /th/, /s/)
+        - `2`: Nasals (/n/, /m/, /oo/)
+        - `3`: Full Sweep (all 12 presets)
+      - The `TABL` parameter can be automated on the timeline, allowing you to dynamically switch 
+        between different families of vocal sounds within a single pattern.
     - **Comb** (`COMB`) - a feedback comb filter. `FREQUENCY` sets the delay length (the comb's pitch)
       and `RESONANCE` sets the feedback: low values gently notch the sound, high values ring like a
       plucked string (Karplus-Strong). The third parameter, `DAMPING`, is a lowpass inside the feedback
