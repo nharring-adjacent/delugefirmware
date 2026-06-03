@@ -422,7 +422,7 @@ def main() -> None:
                 "ladder low-pass family; Drive is the driven ladder option",
             ),
             ("HP_L", "high-pass ladder option in HPF"),
-            ("FRMT", "formant/vowel color; Morph moves the character"),
+            ("FRMT", "formant filter; morphs through 5 vowels (U-O-A-E-I)"),
             ("COMB", "comb color in LPF; Morph behaves as damping"),
             ("PHSR", "phaser-style filter color"),
             ("SV_B / SV_N", "state-variable band-pass or notch"),

@@ -30,33 +30,20 @@ namespace deluge::dsp::filter {
 
 namespace {
 
-// Vowel + fricative + nasal preset table. Each row is the three formant peak frequencies (Hz)
-// and per-formant Q. setConfig blends linearly between adjacent rows as MORPH sweeps 0→1, so
-// the row order *is* the morph path — it's curated to trace one continuous arc through formant
-// space rather than jump around. morph=0 is the darkest/most closed timbre (nasals, close back
-// vowel); it opens through the vowels, crosses the voiced fricative /v/, and ends at the
-// brightest sibilant /s/ at morph=1. The single unavoidable leap is /v/→/sh/ — the voiced /
-// unvoiced fricative boundary is a genuine category jump in formant space, so it's placed once,
-// deliberately, rather than scattered. Numbers cribbed from standard phonetics references
-// (Peterson & Barney etc.) and adapted for musical recognisability over scientific accuracy.
+// Vowel preset table. Each row is the three formant peak frequencies (Hz) and per-formant Q.
+// Narrowed to the 5 cardinal vowels (U-O-A-E-I) to provide a more expressive and deliberate
+// morphing path. Numbers are calibrated for a clear "talkative" quality.
 struct Preset {
 	float f1, f2, f3;
 	float q1, q2, q3;
 };
 
 constexpr Preset kPresets[] = {
-    {350.f, 1600.f, 2200.f, 12.f, 10.f, 10.f}, // /nn/ — nasal n
-    {300.f, 1100.f, 2200.f, 12.f, 10.f, 10.f}, // /mm/ — nasal m
-    {300.f, 870.f, 2240.f, 14.f, 10.f, 10.f},  // /oo/ — close back
-    {570.f, 840.f, 2410.f, 12.f, 10.f, 10.f},  // /oh/
-    {700.f, 1220.f, 2600.f, 12.f, 10.f, 10.f}, // /aa/ — open back
-    {530.f, 1840.f, 2480.f, 12.f, 10.f, 10.f}, // /eh/
-    {400.f, 2000.f, 2550.f, 14.f, 10.f, 10.f}, // /ih/ — close front
-    {600.f, 1500.f, 2500.f, 8.f, 6.f, 6.f},    // /v/ — voiced labiodental (bridge into fricatives)
-    {1750.f, 2600.f, 3500.f, 5.f, 4.f, 4.f},   // /sh/
-    {2500.f, 4500.f, 7000.f, 4.f, 3.f, 3.f},   // /f/
-    {2500.f, 5500.f, 8500.f, 4.f, 3.f, 3.f},   // /th/
-    {5500.f, 7000.f, 8500.f, 4.f, 3.f, 3.f},   // /s/ — bright sibilant
+    {300.f, 870.f, 2240.f, 20.f, 15.f, 15.f},  // /oo/ (U)
+    {570.f, 840.f, 2410.f, 20.f, 15.f, 15.f},  // /oh/ (O)
+    {730.f, 1090.f, 2440.f, 20.f, 15.f, 15.f}, // /aa/ (A)
+    {530.f, 1840.f, 2480.f, 20.f, 15.f, 15.f}, // /eh/ (E)
+    {270.f, 2290.f, 3010.f, 20.f, 15.f, 15.f}, // /ih/ (I)
 };
 constexpr int32_t kNumPresets = sizeof(kPresets) / sizeof(kPresets[0]);
 
@@ -74,8 +61,9 @@ constexpr int32_t kNumPresets = sizeof(kPresets) / sizeof(kPresets[0]);
 } // namespace
 
 [[gnu::always_inline]] inline q31_t FormantFilter::doFormant(q31_t input, q31_t* z1, q31_t* z2) {
-	// Sum three parallel BP biquads. Inputs scaled down to 1/4 to keep the summed peaks within Q31.
-	q31_t x = input >> 2;
+	// Sum three parallel BP biquads. Input scaled to 1/2 to improve volume while keeping headroom.
+	// Parallel BP sum of 0dB peaks usually lands between 1.0x and 1.5x gain.
+	q31_t x = input >> 1;
 	q31_t accum = 0;
 	for (int32_t f = 0; f < kNumFormants; ++f) {
 		const BiquadCoeffs& c = coeffs[f];
@@ -128,12 +116,12 @@ q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 	}
 	const float freqShift = cachedFreqShift_;
 
-	// Resonance knob → Q multiplier in [0.5x, 2.5x].
+	// Resonance knob → Q multiplier in [0.5x, 5.0x].
+	// Increased range to allow for sharper, more aggressive vocal character.
 	if (resonance != lastRes_ || cachedQMul_ <= 0.0f) {
-		// Removed lshiftAndSaturate<2> bug.
 		float resNorm = (float)resonance / (float)ONE_Q31;
 		resNorm = std::clamp(resNorm, 0.f, 1.f);
-		cachedQMul_ = 0.5f + 2.0f * resNorm;
+		cachedQMul_ = 0.5f + 4.5f * resNorm;
 		lastRes_ = resonance;
 	}
 	const float qMul = cachedQMul_;

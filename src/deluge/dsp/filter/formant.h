@@ -23,12 +23,12 @@
 namespace deluge::dsp::filter {
 
 // FS1R-style formant filter: three parallel constant-skirt-gain bandpass biquads,
-// each tuned to one formant peak of a vowel/fricative preset. MORPH morphs through
-// 12 presets (5 vowels + 5 fricatives + 2 nasals).
+// each tuned to one formant peak of a vowel preset. MORPH morphs through
+// 5 cardinal vowels (U-O-A-E-I).
 //
 // FREQ → overall formant shift (multiplies all three formant frequencies by 0.5x..2x).
 // RESONANCE → biquad Q multiplier (sharper formants vs softer).
-// MORPH → vowel/fricative preset index, linearly interpolated between neighbours.
+// MORPH → vowel preset index, linearly interpolated between neighbours.
 class FormantFilter : public Filter<FormantFilter> {
 public:
 	static constexpr int32_t kNumFormants = 3;
