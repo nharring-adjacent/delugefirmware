@@ -209,7 +209,7 @@ TEST(FilterTests, CombSupportsPolarityInvert) {
 TEST(FilterTests, FormantPassesAudio) {
 	deluge::dsp::filter::FormantFilter f{};
 	f.reset(false);
-	f.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, 0, INT32_MAX);
+	f.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, 0, INT32_MAX, 0);
 
 	Buffer buf;
 	fillNoise(buf);
@@ -227,8 +227,8 @@ TEST(FilterTests, FormantMorphRunsCleanly) {
 	f2.reset(false);
 	// Two morph positions far apart should both produce finite, non-zero output. (Exact spectral
 	// difference is more naturally validated with an FFT than via sample-by-sample energy.)
-	f1.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, 0, INT32_MAX);
-	f2.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, INT32_MAX - 1, INT32_MAX);
+	f1.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, 0, INT32_MAX, 0);
+	f2.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, INT32_MAX - 1, INT32_MAX, 0);
 
 	Buffer b1, b2;
 	fillNoise(b1);
@@ -246,7 +246,7 @@ TEST(FilterTests, FormantMorphRunsCleanly) {
 TEST(FilterTests, FormantStereoIndependent) {
 	deluge::dsp::filter::FormantFilter f{};
 	f.reset(false);
-	f.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, INT32_MAX / 3, INT32_MAX);
+	f.configure(INT32_MAX / 2, INT32_MAX / 2, FilterMode::FORMANT, INT32_MAX / 3, INT32_MAX, 0);
 
 	std::array<int32_t, kSamples * 2> stereo{};
 	for (int32_t i = 0; i < kSamples; ++i) {
@@ -269,7 +269,7 @@ TEST(FilterTests, FormantHighResonanceStaysBounded) {
 	// overflow the biquad state on an on-formant input.
 	deluge::dsp::filter::FormantFilter f{};
 	f.reset(false);
-	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::FORMANT, INT32_MAX / 3, INT32_MAX);
+	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::FORMANT, INT32_MAX / 3, INT32_MAX, 0);
 
 	Buffer buf;
 	fillSine(buf); // half-scale 440 Hz tone

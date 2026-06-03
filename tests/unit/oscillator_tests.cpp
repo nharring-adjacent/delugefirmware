@@ -264,17 +264,18 @@ TEST(OscillatorTests, SupersawHasNoDeadZoneAboveMidpoint) {
 TEST(OscillatorTests, HypersawSpreadMakeupKeepsLevelUp) {
 	std::array<uint32_t, 9> lockedPhases{};
 	std::array<uint32_t, 9> spreadPhases{};
+	std::array<uint32_t, 9> driftPhases{};
 	Buffer locked;
 	Buffer spread;
 	for (int32_t i = 0; i < 40; ++i) {
 		locked.clear();
 		spread.clear();
 		// Spread = -INT32_MAX -> 0 in unidirectional mapping
-		deluge::dsp::renderHypersaw(phaseIncrementForA4, -INT32_MAX, 0, lockedPhases.data(), INT32_MAX, 0, false,
-		                            locked.ptr(), kSamples);
+		deluge::dsp::renderHypersaw(phaseIncrementForA4, -INT32_MAX, 0, 0, lockedPhases.data(), driftPhases.data(),
+		                            INT32_MAX, 0, false, locked.ptr(), kSamples);
 		// Spread = INT32_MAX -> 1.0
-		deluge::dsp::renderHypersaw(phaseIncrementForA4, INT32_MAX, 0, spreadPhases.data(), INT32_MAX, 0, false,
-		                            spread.ptr(), kSamples);
+		deluge::dsp::renderHypersaw(phaseIncrementForA4, INT32_MAX, 0, 0, spreadPhases.data(), driftPhases.data(),
+		                            INT32_MAX, 0, false, spread.ptr(), kSamples);
 	}
 	CHECK(locked.sumSquares() > 0);
 	CHECK(spread.sumSquares() > 0);
