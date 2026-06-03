@@ -138,6 +138,7 @@
 #include "gui/menu_item/osc/pulse_width.h"
 #include "gui/menu_item/osc/retrigger_phase.h"
 #include "gui/menu_item/osc/source/cz_shape.h"
+#include "gui/menu_item/osc/source/drift.h"
 #include "gui/menu_item/osc/source/feedback.h"
 #include "gui/menu_item/osc/source/volume.h"
 #include "gui/menu_item/osc/source/wave_index.h"

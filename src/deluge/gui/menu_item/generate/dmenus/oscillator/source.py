@@ -84,6 +84,15 @@ for i in range(2):
             available_when='Oscillator type must be <string-for name="STRING_FOR_FM">FM</string-for>',
         ),
         Menu(
+            "osc::source::Drift",
+            f"source{i}DriftMenu",
+            ["{name}", "{title}", "params::UNPATCHED_HYPERSAW_DRIFT", f"{i}"],
+            None,
+            name="STRING_FOR_DRIFT",
+            title="STRING_FOR_DRIFT",
+            available_when="Oscillator type must be HYPERSAW",
+        ),
+        Menu(
             "osc::RetriggerPhase",
             f"osc{i}PhaseMenu",
             ["{name}", "{title}", f"{i}", "false"],
