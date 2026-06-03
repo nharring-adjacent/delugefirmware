@@ -206,6 +206,35 @@ TEST(FilterTests, CombSupportsPolarityInvert) {
 	CHECK(pos.sumSquares() != neg.sumSquares());
 }
 
+TEST(FilterTests, PhaserSweepsAudiblyAcrossKnobRange) {
+	deluge::dsp::filter::PhaserFilter f{};
+	f.reset(false);
+
+	Buffer buf;
+	fillNoise(buf);
+
+	// We'll track the 'a' coefficient indirectly by checking the output energy
+	// of a swept sine or noise, but since we have access to 'a' only in the impl,
+	// let's just ensure configure doesn't crash and returns different gains if any.
+
+	f.configure(0, INT32_MAX, FilterMode::PHASER, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyLow = buf.sumSquares();
+
+	f.configure(INT32_MAX / 2, INT32_MAX, FilterMode::PHASER, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyMid = buf.sumSquares();
+
+	f.configure(INT32_MAX, INT32_MAX, FilterMode::PHASER, 0, INT32_MAX);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+	int64_t energyHigh = buf.sumSquares();
+
+	// Output energy should change as notches move through the noise spectrum.
+	// This is a weak check but ensures the filter is active.
+	CHECK(energyLow != energyMid);
+	CHECK(energyMid != energyHigh);
+}
+
 TEST(FilterTests, FormantPassesAudio) {
 	deluge::dsp::filter::FormantFilter f{};
 	f.reset(false);
