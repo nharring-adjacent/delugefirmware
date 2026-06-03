@@ -16,6 +16,7 @@
  */
 
 #include "modulation/arp_flatten.h"
+#include "modulation/arp_flatten_internal.h"
 
 #include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
@@ -154,6 +155,9 @@ deluge::l10n::String flattenArpToNewClip(InstrumentClip* srcClip, Song* song) {
 		return String::STRING_FOR_ERROR_INSUFFICIENT_RAM;
 	}
 
+	// Search for an available slot or an empty clip of the same instrument to "fill".
+	auto target = findTargetSectionAndClipInternal<InstrumentClip, Song, Clip>(srcClip, song);
+
 	char cloneStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* cloneStack =
 	    setupModelStackWithSong(cloneStackMemory, song)->addTimelineCounter(srcClip);
@@ -161,6 +165,10 @@ deluge::l10n::String flattenArpToNewClip(InstrumentClip* srcClip, Song* song) {
 		return String::STRING_FOR_ERROR_INSUFFICIENT_RAM;
 	}
 	auto* newClip = static_cast<InstrumentClip*>(cloneStack->getTimelineCounter());
+
+	int32_t srcLoopLength = srcClip->getLoopLength();
+	int32_t targetLoopLength = (target.targetClip != nullptr) ? target.targetClip->getLoopLength() : srcLoopLength;
+	newClip->loopLength = targetLoopLength;
 
 	// The flattened clip plays as a plain note sequence — no arpeggiator.
 	newClip->arpSettings.mode = ArpMode::OFF;
@@ -179,11 +187,19 @@ deluge::l10n::String flattenArpToNewClip(InstrumentClip* srcClip, Song* song) {
 		noteRow->clear(nullptr, modelStackWithNoteRow, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true);
 	}
 
-	newClip->section = static_cast<uint8_t>((newClip->section + 1) % kMaxNumSections);
-
-	int32_t srcIndex = song->sessionClips.getIndexForClip(srcClip);
-	int32_t insertIndex = (srcIndex >= 0) ? srcIndex + 1 : song->sessionClips.getNumElements();
-	song->sessionClips.insertClipAtIndex(newClip, insertIndex); // Can't fail — space ensured above.
+	if (target.targetClip != nullptr) {
+		int32_t targetIndex = song->sessionClips.getIndexForClip(target.targetClip);
+		newClip->section = target.targetClip->section;
+		song->removeSessionClip(target.targetClip, targetIndex);
+		song->sessionClips.insertClipAtIndex(newClip, targetIndex);
+		song->deleteClipObject(target.targetClip, false, InstrumentRemoval::NONE);
+	}
+	else {
+		newClip->section = target.finalSection;
+		int32_t srcIndex = song->sessionClips.getIndexForClip(srcClip);
+		int32_t insertIndex = (srcIndex >= 0) ? srcIndex + 1 : song->sessionClips.getNumElements();
+		song->sessionClips.insertClipAtIndex(newClip, insertIndex);
+	}
 
 	// --- Simulate the arpeggiator and write the baked notes -------------------------------
 	// Step settings: a local copy of the source's arp settings. For synth clips the
@@ -216,8 +232,25 @@ deluge::l10n::String flattenArpToNewClip(InstrumentClip* srcClip, Song* song) {
 	ArpReturnInstruction instruction;
 	int16_t zeroMpe[kNumExpressionDimensions] = {};
 
+	// If the target clip is longer than the source, we repeat the source notes (edges) to
+	// fill the destination. Arp state continues across loop boundaries.
+	if (targetLoopLength > srcLoopLength) {
+		size_t baseEdgeCount = edges.size();
+		for (int32_t offset = srcLoopLength; offset < targetLoopLength; offset += srcLoopLength) {
+			for (size_t i = 0; i < baseEdgeCount; i++) {
+				Edge e = edges[i];
+				e.pos += offset;
+				if (e.pos < targetLoopLength) {
+					edges.push_back(e);
+				}
+			}
+		}
+		// Since we clipped source notes at srcLoopLength, appending shifted copies in
+		// loop order results in an already-sorted edge list.
+	}
+
 	size_t edgeIndex = 0;
-	for (int32_t p = 0; p < loopLength; p += static_cast<int32_t>(ticksPerPeriod)) {
+	for (int32_t p = 0; p < targetLoopLength; p += static_cast<int32_t>(ticksPerPeriod)) {
 		// Sync the arp's held-note set to everything sounding at tick p.
 		while (edgeIndex < edges.size() && edges[edgeIndex].pos <= p) {
 			const Edge& edge = edges[edgeIndex++];
@@ -247,7 +280,7 @@ deluge::l10n::String flattenArpToNewClip(InstrumentClip* srcClip, Song* song) {
 		ArpNote* arpNote = instruction.arpNoteOn;
 		for (uint32_t k = 0; k < ratchetCount; k++) {
 			int32_t subPos = p + static_cast<int32_t>(k * subPeriod);
-			if (subPos >= loopLength) {
+			if (subPos >= targetLoopLength) {
 				break;
 			}
 			for (uint32_t v = 0; v < ARP_MAX_INSTRUCTION_NOTES; v++) {

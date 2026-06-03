@@ -81,6 +81,9 @@ public:
 	std::array<uint32_t, kNumSources> sourceWaveIndexesLastTime;
 
 	int32_t filterGainLastTime;
+	q31_t latchedLpfFormantTable;
+	q31_t latchedHpfFormantTable;
+	CzShape latchedCzShape[kNumSources];
 	bool doneFirstRender;
 	bool previouslyIgnoredNoteOff;
 

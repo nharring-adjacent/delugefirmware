@@ -120,6 +120,20 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 	inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)] = newFromMIDIChannel;
 	noteCodeAfterArpeggiation = newNoteCodeAfterArpeggiation;
 	orderSounded = lastSoundOrder++;
+
+	// Latch automatable parameters that only take effect at note-on.
+	ParamManagerForTimeline* pm = (ParamManagerForTimeline*)modelStack->paramManager;
+	latchedLpfFormantTable = pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FORMANT_TABLE);
+	latchedHpfFormantTable = pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_HPF_FORMANT_TABLE);
+	latchedCzShape[0] = static_cast<CzShape>(
+	    (uint64_t)((int64_t)pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_CZ_SHAPE_0) + 2147483648ll)
+	        * kNumCzShapes
+	    >> 32);
+	latchedCzShape[1] = static_cast<CzShape>(
+	    (uint64_t)((int64_t)pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_CZ_SHAPE_1) + 2147483648ll)
+	        * kNumCzShapes
+	    >> 32);
+
 	overrideAmplitudeEnvelopeReleaseRate = 0;
 
 	if (newNoteCodeAfterArpeggiation >= 128) {
@@ -999,12 +1013,9 @@ skipAutoRelease: {}
 	FilterMode hpfMode = doHPF ? sound.hpfMode : FilterMode::OFF;
 	filterGain = filterSet.setConfig(
 	    paramFinalValues[params::LOCAL_LPF_FREQ], paramFinalValues[params::LOCAL_LPF_RESONANCE], lpfMode,
-	    paramFinalValues[params::LOCAL_LPF_MORPH],
-	    paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FORMANT_TABLE),
-	    paramFinalValues[params::LOCAL_HPF_FREQ],
+	    paramFinalValues[params::LOCAL_LPF_MORPH], latchedLpfFormantTable, paramFinalValues[params::LOCAL_HPF_FREQ],
 	    (paramFinalValues[params::LOCAL_HPF_RESONANCE]), // >> StorageManager::devVarA) << StorageManager::devVarA,
-	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH],
-	    paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_HPF_FORMANT_TABLE),
+	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], latchedHpfFormantTable,
 	    sound.volumeNeutralValueForUnison << 1, sound.filterRoute, false,
 	    nullptr); // Level adjustment for unison now happens *before* the filter!
 
@@ -1342,7 +1353,7 @@ cantBeDoingOscSyncForFirstOsc:
 					    phaseIncrements[s], pulseWidth, &unisonParts[u].sources[s].oscPos, false, 0,
 					    doingOscSyncThisOscillator, oscSyncPos[u], phaseIncrements[0], sound.oscRetriggerPhase[s],
 					    sourceWaveIndexIncrements[s], sourceWaveIndexesLastTime[s],
-					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile), sound.sources[s].czShape);
+					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile), latchedCzShape[s]);
 
 					// Sine and triangle waves come out bigger in fixed-amplitude rendering (for arbitrary reasons), so
 					// we need to compensate
@@ -2488,7 +2499,7 @@ dontUseCache: {}
 			    pulseWidth, &unisonParts[u].sources[s].oscPos, true, amplitudeIncrement, doOscSync,
 			    oscSyncPosThisUnison, oscSyncPhaseIncrementsThisUnison, oscRetriggerPhase, waveIndexIncrement,
 			    sourceWaveIndexesLastTime[s], static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile),
-			    sound.sources[s].czShape);
+			    latchedCzShape[s]);
 
 			if (stereoBuffer) {
 				// TODO: if render buffer was typed we could use addPannedMono()

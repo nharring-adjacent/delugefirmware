@@ -87,6 +87,9 @@ add_executable(UnitTests
         clock_output_scheduler_tests.cpp
         oscillator_tests.cpp
         filter_tests.cpp
+        arp_flatten_tests.cpp
+        formant_mapping_tests.cpp
+        formant_mapping_resolution_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

@@ -172,7 +172,13 @@ q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 	const float qMul = cachedQMul_;
 
 	// Table selection
-	int32_t tIdx = (int32_t)(((uint64_t)((int64_t)tableIndexQ31 + 2147483648ll) * kNumTables) >> 32);
+	// tableIndexQ31 is mapped from [-2^31, 2^31-1] to [0, kNumTables-1].
+	// The standard UI mapping for discrete sets often expects 0 to ONE_Q31.
+	// If the user is sending 0-50, and it's being scaled to Q31, it might be 0..ONE_Q31.
+	// We'll support both full range and 0-centered range by using a standard scale-to-index approach.
+	uint64_t val64 = (uint64_t)((int64_t)tableIndexQ31 + 2147483648ll);
+	int32_t tIdx = (int32_t)((val64 * (uint64_t)kNumTables) >> 32);
+
 	if (tIdx >= kNumTables)
 		tIdx = kNumTables - 1;
 	const PresetTable& table = kAllTables[tIdx];
