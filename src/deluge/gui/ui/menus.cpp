@@ -71,6 +71,7 @@
 #include "gui/menu_item/eq/eq_unpatched_param.h"
 #include "gui/menu_item/file_selector.h"
 #include "gui/menu_item/filter/filter_container.h"
+#include "gui/menu_item/filter/formant_table.h"
 #include "gui/menu_item/filter/mode.h"
 #include "gui/menu_item/filter/param.h"
 #include "gui/menu_item/filter_route.h"

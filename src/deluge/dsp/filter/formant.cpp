@@ -30,22 +30,66 @@ namespace deluge::dsp::filter {
 
 namespace {
 
-// Vowel preset table. Each row is the three formant peak frequencies (Hz) and per-formant Q.
-// Narrowed to the 5 cardinal vowels (U-O-A-E-I) to provide a more expressive and deliberate
-// morphing path. Numbers are calibrated for a clear "talkative" quality.
+// Formant preset tables. Each row is the three formant peak frequencies (Hz) and per-formant Q.
+
 struct Preset {
 	float f1, f2, f3;
 	float q1, q2, q3;
 };
 
-constexpr Preset kPresets[] = {
+// 1. Cardinal Vowels (A-E-I-O-U path)
+constexpr Preset kPresetsVowels[] = {
     {300.f, 870.f, 2240.f, 20.f, 15.f, 15.f},  // /oo/ (U)
     {570.f, 840.f, 2410.f, 20.f, 15.f, 15.f},  // /oh/ (O)
     {730.f, 1090.f, 2440.f, 20.f, 15.f, 15.f}, // /aa/ (A)
     {530.f, 1840.f, 2480.f, 20.f, 15.f, 15.f}, // /eh/ (E)
     {270.f, 2290.f, 3010.f, 20.f, 15.f, 15.f}, // /ih/ (I)
 };
-constexpr int32_t kNumPresets = sizeof(kPresets) / sizeof(kPresets[0]);
+
+// 2. Fricatives
+constexpr Preset kPresetsFricatives[] = {
+    {600.f, 1500.f, 2500.f, 8.f, 6.f, 6.f},  // /v/ — voiced labiodental
+    {1750.f, 2600.f, 3500.f, 5.f, 4.f, 4.f}, // /sh/
+    {2500.f, 4500.f, 7000.f, 4.f, 3.f, 3.f}, // /f/
+    {2500.f, 5500.f, 8500.f, 4.f, 3.f, 3.f}, // /th/
+    {5500.f, 7000.f, 8500.f, 4.f, 3.f, 3.f}, // /s/
+};
+
+// 3. Nasals
+constexpr Preset kPresetsNasals[] = {
+    {350.f, 1600.f, 2200.f, 12.f, 10.f, 10.f}, // /nn/ — nasal n
+    {300.f, 1100.f, 2200.f, 12.f, 10.f, 10.f}, // /mm/ — nasal m
+    {300.f, 870.f, 2240.f, 14.f, 10.f, 10.f},  // /oo/ — close back
+};
+
+// 4. Full Sweep (the original path)
+constexpr Preset kPresetsFullSweep[] = {
+    {350.f, 1600.f, 2200.f, 12.f, 10.f, 10.f}, // /nn/
+    {300.f, 1100.f, 2200.f, 12.f, 10.f, 10.f}, // /mm/
+    {300.f, 870.f, 2240.f, 14.f, 10.f, 10.f},  // /oo/
+    {570.f, 840.f, 2410.f, 12.f, 10.f, 10.f},  // /oh/
+    {700.f, 1220.f, 2600.f, 12.f, 10.f, 10.f}, // /aa/
+    {530.f, 1840.f, 2480.f, 12.f, 10.f, 10.f}, // /eh/
+    {400.f, 2000.f, 2550.f, 14.f, 10.f, 10.f}, // /ih/
+    {600.f, 1500.f, 2500.f, 8.f, 6.f, 6.f},    // /v/
+    {1750.f, 2600.f, 3500.f, 5.f, 4.f, 4.f},   // /sh/
+    {2500.f, 4500.f, 7000.f, 4.f, 3.f, 3.f},   // /f/
+    {2500.f, 5500.f, 8500.f, 4.f, 3.f, 3.f},   // /th/
+    {5500.f, 7000.f, 8500.f, 4.f, 3.f, 3.f},   // /s/
+};
+
+struct PresetTable {
+	const Preset* presets;
+	int32_t numPresets;
+};
+
+constexpr PresetTable kAllTables[] = {
+    {kPresetsVowels, sizeof(kPresetsVowels) / sizeof(Preset)},
+    {kPresetsFricatives, sizeof(kPresetsFricatives) / sizeof(Preset)},
+    {kPresetsNasals, sizeof(kPresetsNasals) / sizeof(Preset)},
+    {kPresetsFullSweep, sizeof(kPresetsFullSweep) / sizeof(Preset)},
+};
+constexpr int32_t kNumTables = sizeof(kAllTables) / sizeof(PresetTable);
 
 [[gnu::always_inline]] inline q31_t floatToQ30(float v) {
 	// Clamp to the representable Q30 range [-2.0, 2.0). Coefficients larger than this would alias.
@@ -105,7 +149,8 @@ constexpr int32_t kNumPresets = sizeof(kPresets) / sizeof(kPresets[0]);
 	} while (s < endSample);
 }
 
-q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
+q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain,
+                               q31_t tableIndexQ31) {
 	// Frequency knob → overall formant shift in [0.25x, 4.0x] (two octaves each way).
 	if (frequency != lastFreq_ || cachedFreqShift_ <= 0.0f) {
 		// Removed lshiftAndSaturate<5> bug.
@@ -126,18 +171,24 @@ q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 	}
 	const float qMul = cachedQMul_;
 
+	// Table selection
+	int32_t tIdx = (int32_t)(((uint64_t)((int64_t)tableIndexQ31 + 2147483648ll) * kNumTables) >> 32);
+	if (tIdx >= kNumTables)
+		tIdx = kNumTables - 1;
+	const PresetTable& table = kAllTables[tIdx];
+
 	// Morph → preset blend index. This is the LFO-modulated parameter in vowel-sweep patches,
 	// so the rest of this function recomputes every block regardless of caching.
 	float mNorm = (float)morph / (float)ONE_Q31;
 	mNorm = std::clamp(mNorm, 0.f, 1.f);
-	float idxF = mNorm * (float)(kNumPresets - 1);
+	float idxF = mNorm * (float)(table.numPresets - 1);
 	int32_t idxLo = (int32_t)idxF;
-	if (idxLo >= kNumPresets - 1) {
-		idxLo = kNumPresets - 2;
+	if (idxLo >= table.numPresets - 1) {
+		idxLo = table.numPresets - 2;
 	}
 	float frac = idxF - (float)idxLo;
-	const Preset& a = kPresets[idxLo];
-	const Preset& b = kPresets[idxLo + 1];
+	const Preset& a = table.presets[idxLo];
+	const Preset& b = table.presets[idxLo + 1];
 
 	float blendedF[kNumFormants] = {
 	    (a.f1 + frac * (b.f1 - a.f1)) * freqShift,

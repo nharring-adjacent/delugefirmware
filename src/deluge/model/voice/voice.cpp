@@ -999,10 +999,14 @@ skipAutoRelease: {}
 	FilterMode hpfMode = doHPF ? sound.hpfMode : FilterMode::OFF;
 	filterGain = filterSet.setConfig(
 	    paramFinalValues[params::LOCAL_LPF_FREQ], paramFinalValues[params::LOCAL_LPF_RESONANCE], lpfMode,
-	    paramFinalValues[params::LOCAL_LPF_MORPH], paramFinalValues[params::LOCAL_HPF_FREQ],
+	    paramFinalValues[params::LOCAL_LPF_MORPH],
+	    paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FORMANT_TABLE),
+	    paramFinalValues[params::LOCAL_HPF_FREQ],
 	    (paramFinalValues[params::LOCAL_HPF_RESONANCE]), // >> StorageManager::devVarA) << StorageManager::devVarA,
-	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], sound.volumeNeutralValueForUnison << 1, sound.filterRoute,
-	    false, nullptr); // Level adjustment for unison now happens *before* the filter!
+	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH],
+	    paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_HPF_FORMANT_TABLE),
+	    sound.volumeNeutralValueForUnison << 1, sound.filterRoute, false,
+	    nullptr); // Level adjustment for unison now happens *before* the filter!
 
 	SynthMode synthMode = sound.getSynthMode();
 

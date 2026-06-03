@@ -780,8 +780,10 @@ void GlobalEffectable::setupFilterSetConfig(int32_t* postFXVolume, ParamManager*
 	FilterMode lpfModeForRender = doLPF ? lpfMode : FilterMode::OFF;
 	FilterMode hpfModeForRender = doHPF ? hpfMode : FilterMode::OFF;
 	*postFXVolume =
-	    filterSet.setConfig(lpfFrequency, lpfResonance, lpfModeForRender, lpfMorph, hpfFrequency, hpfResonance,
-	                        hpfModeForRender, hpfMorph, *postFXVolume, filterRoute, false, NULL);
+	    filterSet.setConfig(lpfFrequency, lpfResonance, lpfModeForRender, lpfMorph,
+	                        unpatchedParams->getValue(params::UNPATCHED_LPF_FORMANT_TABLE), hpfFrequency, hpfResonance,
+	                        hpfModeForRender, hpfMorph, unpatchedParams->getValue(params::UNPATCHED_HPF_FORMANT_TABLE),
+	                        *postFXVolume, filterRoute, false, NULL);
 }
 
 [[gnu::hot]] void GlobalEffectable::processFilters(std::span<StereoSample> buffer) {

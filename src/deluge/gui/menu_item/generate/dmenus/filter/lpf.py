@@ -64,11 +64,25 @@ morph = MultiModeMenu(
     title="STRING_FOR_LPF_MORPH",
 )
 
+table = Menu(
+    "filter::FormantTable",
+    "lpfTableMenu",
+    [
+        "{name}",
+        "params::UNPATCHED_LPF_FORMANT_TABLE",
+        "filter::FilterSlot::LPF",
+    ],
+    "filter/lpf/table.md",
+    name="STRING_FOR_FORMANT_TABLE_SHORT",
+    title="STRING_FOR_FORMANT_TABLE",
+    available_when="LPF is in FORMANT mode",
+)
+
 menu = Submenu(
     "HorizontalMenu",
     "lpfMenu",
     ["{title}", "%%CHILDREN%%"],
     "filter/lpf/index.md",
-    [mode, freq, res, morph],
+    [mode, freq, res, morph, table],
     name="STRING_FOR_LPF",
 )

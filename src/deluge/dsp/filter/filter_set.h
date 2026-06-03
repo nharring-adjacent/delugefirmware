@@ -58,9 +58,10 @@ union HighPass {
 class FilterSet {
 public:
 	void reset();
-	int32_t setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph, q31_t hpfFrequency,
-	                  q31_t hpfResonance, FilterMode hpfmode, q31_t hpfMorph, q31_t filterGain, FilterRoute routing,
-	                  bool adjustVolumeForHPFResonance, q31_t* overallOscAmplitude);
+	int32_t setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph, q31_t lpfFormantTable,
+	                  q31_t hpfFrequency, q31_t hpfResonance, FilterMode hpfmode, q31_t hpfMorph, q31_t hpfFormantTable,
+	                  q31_t filterGain, FilterRoute routing, bool adjustVolumeForHPFResonance,
+	                  q31_t* overallOscAmplitude);
 
 	void renderLong(q31_t* startSample, q31_t* endSample, int32_t numSamples, int32_t sampleIncrememt = 1);
 

@@ -167,9 +167,9 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 }
 
 int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph,
-                             q31_t hpfFrequency, q31_t hpfResonance, FilterMode hpfmode, q31_t hpfMorph,
-                             q31_t filterGain, FilterRoute routing, bool adjustVolumeForHPFResonance,
-                             q31_t* overallOscAmplitude) {
+                             q31_t lpfFormantTable, q31_t hpfFrequency, q31_t hpfResonance, FilterMode hpfmode,
+                             q31_t hpfMorph, q31_t hpfFormantTable, q31_t filterGain, FilterRoute routing,
+                             bool adjustVolumeForHPFResonance, q31_t* overallOscAmplitude) {
 	// Marker for setup-vs-render time accounting. If you see this entry consistently appearing
 	// just before a deadline miss, the per-block reconfigure is itself a bottleneck (and worth
 	// checking whether anything has actually changed before recomputing).
@@ -193,7 +193,8 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::FORMANT) {
 				lpfilter.formant.reset(lastLPFMode_ == FilterMode::OFF);
 			}
-			filterGain = lpfilter.formant.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
+			filterGain = lpfilter.formant.setConfig(lpfFrequency, lpfResonance, lpfMode_,
+			                                        lshiftAndSaturate<2>(lpfMorph), filterGain, lpfFormantTable);
 		}
 		else if (lpfMode_ == FilterMode::COMB) {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::COMB) {
@@ -231,7 +232,8 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			}
 		}
 		else if (hpfMode_ == FilterMode::FORMANT) {
-			filterGain = hpfilter.formant.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain);
+			filterGain = hpfilter.formant.setConfig(hpfFrequency, hpfResonance, hpfmode, lshiftAndSaturate<2>(hpfMorph),
+			                                        filterGain, hpfFormantTable);
 			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::FORMANT) {
 				hpfilter.formant.reset(lastHPFMode_ == FilterMode::OFF);
 			}

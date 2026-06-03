@@ -222,6 +222,8 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_24DB_LADDER_SHORT, "24dB"},
         {STRING_FOR_FORMANT, "Formant"},
         {STRING_FOR_FORMANT_SHORT, "FRMT"},
+        {STRING_FOR_FORMANT_TABLE, "Vowel Table"},
+        {STRING_FOR_FORMANT_TABLE_SHORT, "TABL"},
         {STRING_FOR_COMB, "Comb"},
         {STRING_FOR_COMB_SHORT, "COMB"},
         {STRING_FOR_PHASER_SHORT, "PHSR"},

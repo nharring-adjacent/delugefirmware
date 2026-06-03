@@ -3,22 +3,26 @@ filter::FilterModeSelection lpfModeMenu{STRING_FOR_MODE, STRING_FOR_LPF_MODE, fi
 filter::FilterParam lpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_LPF_FREQUENCY, params::LOCAL_LPF_FREQ, filter::FilterSlot::LPF, filter::FilterParamType::FREQUENCY};
 filter::FilterParam lpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_LPF_RESONANCE, params::LOCAL_LPF_RESONANCE, filter::FilterSlot::LPF, filter::FilterParamType::RESONANCE};
 filter::FilterParam lpfMorphMenu{STRING_FOR_LPF_MORPH, params::LOCAL_LPF_MORPH, filter::FilterSlot::LPF, filter::FilterParamType::MORPH};
-std::array<MenuItem*, 4> child0 = {
+filter::FormantTable lpfTableMenu{STRING_FOR_FORMANT_TABLE_SHORT, params::UNPATCHED_LPF_FORMANT_TABLE, filter::FilterSlot::LPF};
+std::array<MenuItem*, 5> child0 = {
     &lpfModeMenu,
     &lpfFreqMenu,
     &lpfResMenu,
     &lpfMorphMenu,
+    &lpfTableMenu,
 };
 HorizontalMenu lpfMenu{STRING_FOR_LPF, child0};
 filter::FilterModeSelection hpfModeMenu{STRING_FOR_MODE, STRING_FOR_HPF_MODE, filter::FilterSlot::HPF};
 filter::FilterParam hpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_HPF_FREQUENCY, params::LOCAL_HPF_FREQ, filter::FilterSlot::HPF, filter::FilterParamType::FREQUENCY};
 filter::FilterParam hpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_HPF_RESONANCE, params::LOCAL_HPF_RESONANCE, filter::FilterSlot::HPF, filter::FilterParamType::RESONANCE};
 filter::FilterParam hpfMorphMenu{STRING_FOR_HPF_MORPH, params::LOCAL_HPF_MORPH, filter::FilterSlot::HPF, filter::FilterParamType::MORPH};
-std::array<MenuItem*, 4> child1 = {
+filter::FormantTable hpfTableMenu{STRING_FOR_FORMANT_TABLE_SHORT, params::UNPATCHED_HPF_FORMANT_TABLE, filter::FilterSlot::HPF};
+std::array<MenuItem*, 5> child1 = {
     &hpfModeMenu,
     &hpfFreqMenu,
     &hpfResMenu,
     &hpfMorphMenu,
+    &hpfTableMenu,
 };
 HorizontalMenu hpfMenu{STRING_FOR_HPF, child1};
 FilterRouting filterRoutingMenu{STRING_FOR_FILTER_ROUTE};

@@ -35,7 +35,7 @@ public:
 
 	FormantFilter() = default;
 
-	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain);
+	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain, q31_t tableIndex);
 	void doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement);
 	void doFilterStereo(q31_t* startSample, q31_t* endSample);
 	void resetFilter() {
