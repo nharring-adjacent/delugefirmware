@@ -74,6 +74,7 @@
 #include "gui/menu_item/filter/formant_table.h"
 #include "gui/menu_item/filter/mode.h"
 #include "gui/menu_item/filter/param.h"
+#include "gui/menu_item/filter/processor.h"
 #include "gui/menu_item/filter_route.h"
 #include "gui/menu_item/firmware/version.h"
 #include "gui/menu_item/flash/status.h"
@@ -669,6 +670,9 @@ UnpatchedParam globalPitchMenu{STRING_FOR_PITCH, params::UNPATCHED_PITCH_ADJUST}
 
 // Pan
 unpatched_param::Pan globalPanMenu{STRING_FOR_PAN, params::UNPATCHED_PAN};
+
+filter::ProcessorSelection processorSelectionMenu{STRING_FOR_PROCESSOR, STRING_FOR_PROCESSOR};
+HorizontalMenu processorMenu{STRING_FOR_PROCESSOR, {&processorSelectionMenu}, HorizontalMenu::Layout::FIXED};
 
 OutputRoutingToggle routingMaster{STRING_FOR_MASTER, Output::MASTER};
 OutputRoutingToggle routingBusA{STRING_FOR_PATCH_SOURCE_BUS_A, Output::BUS_A};
@@ -1395,7 +1399,8 @@ HorizontalMenu soundMasterMenuWithoutVibrato{
     {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &masterTransposeMenu},
 };
 
-HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
+HorizontalMenuGroup sourceMenuGroup{
+    {&source0Menu, &source1Menu, &processorMenu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
 
 Submenu soundFXMenu{
     STRING_FOR_FX,
@@ -1424,6 +1429,7 @@ Submenu soundEditorRootMenu{
         &randomizerMenu,
         &audioCompMenu,
         &soundFiltersMenu,
+        &processorMenu,
         &soundFXMenu,
         &sidechainMenu,
         &source0Menu,

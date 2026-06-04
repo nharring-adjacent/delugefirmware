@@ -984,6 +984,8 @@
     "STRING_FOR_MASTER": "Master",
     "STRING_FOR_OUTPUT_BUS": "Output Bus",
     "STRING_FOR_FILTERS": "Filters",
+    "STRING_FOR_PROCESSOR": "Processor",
+    "STRING_FOR_PROC_SHORT": "Proc",
     "STRING_FOR_CANT_TRANSPOSE": "Can't Transpose: No Scale Mode Clips",
     "STRING_FOR_TRANSPOSE_INKEY": "In Key",
     "STRING_FOR_TRANSPOSE_PIANO": "Piano",

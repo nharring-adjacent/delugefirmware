@@ -32,7 +32,15 @@ Internal buses can be used as oscillator sources for any Synth track.
 
 A suite of high-end spectral and physical modeling tools designed to leverage the internal bus system.
 
-### 3.1 Sidechained Vocoder (`VOCODER`)
+### 3.1 Accessing the Processors
+When a Synth track has an oscillator set to a **Bus**, a new **Processor** (`PROC`) menu item automatically appears in both the **Sound** root menu and the **Oscillator** horizontal menu group.
+
+1.  Set **OSC1** to `busA`.
+2.  Navigate to the **Processor** (`PROC`) menu (right next to the oscillators).
+3.  Select your desired effect (Vocoder, Resonator, etc.).
+4.  **Note**: Selecting a Processor utilizes the track's **LPF slot**. Choosing "---" (None) returns the slot to a standard transistor filter.
+
+### 3.2 Sidechained Vocoder (`VOCODER`)
 An 8-band real-time analysis/synthesis engine.
 *   **Modulator**: Automatically uses the internal bus selected as an oscillator.
 *   **Spectral Warp (`WARP`)**: The `MORPH` knob is repurposed as `WARP`.
