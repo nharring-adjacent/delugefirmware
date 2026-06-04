@@ -44,11 +44,14 @@ class [[gnu::hot]] Filter {
 public:
 	Filter() = default;
 	// returns a gain compensation value
-	q31_t configure(q31_t frequency, q31_t resonance, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain) {
+	q31_t configure(q31_t frequency, q31_t resonance, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain,
+	                uint32_t pitch = 0, int32_t modulatorBusIndex = -1, int32_t release = 0,
+	                int32_t audioModBusIndex = -1, int32_t audioModAmount = 0) {
 
 		// lpfmorph comes in q28 but we want q31
 		return static_cast<T*>(this)->setConfig(frequency, resonance, lpfMode, lshiftAndSaturate<2>(lpfMorph),
-		                                        filterGain);
+		                                        filterGain, pitch, modulatorBusIndex, release, audioModBusIndex,
+		                                        audioModAmount);
 	}
 	/**
 	 * Filter a buffer of mono samples from startSample to endSample incrememnting by the increment

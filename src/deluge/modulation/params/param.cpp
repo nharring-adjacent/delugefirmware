@@ -21,6 +21,7 @@
 #include "gui/l10n/strings.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/song/song.h"
+#include "processing/sound/sound.h"
 #include "util/container/enum_to_string_map.hpp"
 #include <cstring>
 
@@ -109,6 +110,20 @@ void getPatchCableFromShortcut(int32_t xDisplay, int32_t yDisplay, ParamDescript
 }
 
 char const* getPatchedParamShortName(ParamType type) {
+	return getPatchedParamShortName(type, nullptr);
+}
+
+char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modControllableAudio) {
+	if (type == LOCAL_OSC_A_PHASE_WIDTH || type == LOCAL_OSC_B_PHASE_WIDTH) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (type == LOCAL_OSC_A_PHASE_WIDTH) ? 0 : 1;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+		}
+	}
 	// clang-format off
 	static char const* const NAMES[GLOBAL_NONE] = {
 	                                      //          //
@@ -180,6 +195,20 @@ char const* getPatchedParamShortName(ParamType type) {
 }
 
 char const* getPatchedParamDisplayName(int32_t p) {
+	return getPatchedParamDisplayName(p, nullptr);
+}
+
+char const* getPatchedParamDisplayName(int32_t p, ModControllableAudio* modControllableAudio) {
+	if (p == LOCAL_OSC_A_PHASE_WIDTH || p == LOCAL_OSC_B_PHASE_WIDTH) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (p == LOCAL_OSC_A_PHASE_WIDTH) ? 0 : 1;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+		}
+	}
 	using enum l10n::String;
 
 	static l10n::String const NAMES[GLOBAL_NONE] = {
@@ -250,9 +279,24 @@ char const* getPatchedParamDisplayName(int32_t p) {
 }
 
 char const* getParamDisplayName(Kind kind, int32_t p) {
+	return getParamDisplayName(kind, p, nullptr);
+}
+
+char const* getParamDisplayName(Kind kind, int32_t p, ModControllableAudio* modControllableAudio) {
 	using enum l10n::String;
 	if (kind == Kind::PATCHED) {
-		return getPatchedParamDisplayName(p);
+		return getPatchedParamDisplayName(p, modControllableAudio);
+	}
+
+	if (modControllableAudio && modControllableAudio->isSound()) {
+		Sound* sound = static_cast<Sound*>(modControllableAudio);
+		if (p >= UNPATCHED_START && p < UNPATCHED_START + 2) {
+			int s = p - UNPATCHED_START;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+		}
 	}
 
 	if ((kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL) && p < (UNPATCHED_NUM_SHARED)) {

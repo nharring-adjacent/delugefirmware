@@ -312,6 +312,18 @@ char const* sourceToString(PatchSource source) {
 	case PatchSource::Y:
 		return "y";
 
+	case PatchSource::BUS_A:
+		return "busA";
+
+	case PatchSource::BUS_B:
+		return "busB";
+
+	case PatchSource::BUS_C:
+		return "busC";
+
+	case PatchSource::BUS_D:
+		return "busD";
+
 	default:
 		return "none";
 	}
@@ -366,6 +378,18 @@ char const* getSourceDisplayNameForOLED(PatchSource s) {
 
 	case PatchSource::Y:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_Y);
+
+	case PatchSource::BUS_A:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_A);
+
+	case PatchSource::BUS_B:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_B);
+
+	case PatchSource::BUS_C:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_C);
+
+	case PatchSource::BUS_D:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_D);
 
 	default:
 		return "none";
@@ -429,6 +453,18 @@ char const* sourceToStringShort(PatchSource source) {
 
 	case PatchSource::Y:
 		return "mpeY";
+
+	case PatchSource::BUS_A:
+		return "busA";
+
+	case PatchSource::BUS_B:
+		return "busB";
+
+	case PatchSource::BUS_C:
+		return "busC";
+
+	case PatchSource::BUS_D:
+		return "busD";
 
 	default:
 		return "----";
@@ -780,6 +816,18 @@ char const* oscTypeToString(OscType oscType) {
 	case OscType::WAVEFOLDER:
 		return "wavefolder";
 
+	case OscType::BUS_A:
+		return "busA";
+
+	case OscType::BUS_B:
+		return "busB";
+
+	case OscType::BUS_C:
+		return "busC";
+
+	case OscType::BUS_D:
+		return "busD";
+
 	default:
 		__builtin_unreachable();
 	}
@@ -831,6 +879,18 @@ OscType stringToOscType(char const* string) {
 	}
 	else if (!strcmp(string, "wavefolder")) {
 		return OscType::WAVEFOLDER;
+	}
+	else if (!strcmp(string, "busA")) {
+		return OscType::BUS_A;
+	}
+	else if (!strcmp(string, "busB")) {
+		return OscType::BUS_B;
+	}
+	else if (!strcmp(string, "busC")) {
+		return OscType::BUS_C;
+	}
+	else if (!strcmp(string, "busD")) {
+		return OscType::BUS_D;
 	}
 	else {
 		return OscType::TRIANGLE;

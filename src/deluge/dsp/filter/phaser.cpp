@@ -64,7 +64,9 @@ namespace deluge::dsp::filter {
 	} while (s < endSample);
 }
 
-q31_t PhaserFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain) {
+q31_t PhaserFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain,
+                              uint32_t pitch, int32_t modulatorBusIndex, int32_t release, int32_t audioModBusIndex,
+                              int32_t audioModAmount) {
 	// Map the frequency knob (0..Q31) to an allpass coefficient 'a'.
 	// A phaser needs its notches to sweep through the audible range.
 	// We map the knob to a target frequency in Hz and then to 'a'.

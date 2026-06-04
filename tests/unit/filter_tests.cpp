@@ -2,7 +2,10 @@
 #include "definitions_cxx.hpp"
 #include "dsp/filter/comb.h"
 #include "dsp/filter/formant.h"
+#include "dsp/filter/freq_shifter.h"
 #include "dsp/filter/phaser.h"
+#include "dsp/filter/vocoder.h"
+#include "processing/engines/audio_engine.h"
 
 #include <array>
 #include <cmath>
@@ -166,8 +169,8 @@ TEST(FilterTests, CombPassesDrySignalAtLowResonance) {
 	// must appear immediately at the output, not just delayLen samples later.
 	deluge::dsp::filter::CombFilter f{};
 	f.reset(false);
-	// Use a frequency that gives a delay length within our 256 sample buffer (~344Hz).
-	f.configure(ONE_Q31 / 4, 0, FilterMode::COMB, 0, INT32_MAX);
+	// Use a frequency that gives a delay length within our 256 sample buffer (~632Hz).
+	f.configure(ONE_Q31 / 2, 0, FilterMode::COMB, 0, INT32_MAX);
 
 	Buffer buf;
 	buf.clear();
@@ -262,7 +265,10 @@ TEST(FilterTests, CombDampingReducesHighFrequencyTail) {
 	buf.data[0] = INT32_MAX / 4;
 	buf.data[1] = -INT32_MAX / 4; // high freq impulse pair
 	f.reset(false);
-	f.configure(ONE_Q31 - (ONE_Q31 / 4), INT32_MAX / 2, FilterMode::COMB, 0, INT32_MAX);
+	f.dryFade = 0;
+	f.wetLevel = ONE_Q31;
+	// Use a high frequency for more reflections
+	f.configure(ONE_Q31 - (ONE_Q31 / 16), INT32_MAX / 2, FilterMode::COMB, 0, INT32_MAX);
 	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
 	// Only sum energy from sample 10 onwards to ignore the initial impulse
 	int64_t energyNoDamp = 0;
@@ -276,7 +282,9 @@ TEST(FilterTests, CombDampingReducesHighFrequencyTail) {
 	buf.data[0] = INT32_MAX / 4;
 	buf.data[1] = -INT32_MAX / 4;
 	f.reset(false);
-	f.configure(ONE_Q31 - (ONE_Q31 / 4), INT32_MAX / 2, FilterMode::COMB, INT32_MAX - 1, INT32_MAX);
+	f.dryFade = 0;
+	f.wetLevel = ONE_Q31;
+	f.configure(ONE_Q31 - (ONE_Q31 / 16), INT32_MAX / 2, FilterMode::COMB, INT32_MAX - 1, INT32_MAX);
 	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
 	int64_t energyDamp = 0;
 	for (int i = 10; i < kSamples; ++i) {
@@ -410,4 +418,98 @@ TEST(FilterTests, FormantHighResonanceStaysBounded) {
 		}
 	}
 	CHECK(peak < INT32_MAX / 2);
+}
+
+TEST(FilterTests, FrequencyShifterProducesOutput) {
+	deluge::dsp::filter::FreqShifterFilter f{};
+	f.reset(false);
+	f.dryFade = 0;
+	f.wetLevel = ONE_Q31;
+	// 440Hz shift, 50% Up/Down mix
+	f.configure(ONE_Q31 / 4, 0, FilterMode::FREQ_SHIFTER, 0, ONE_Q31);
+
+	Buffer buf;
+	fillSine(buf, 1000.f); // 1000Hz input
+	int64_t inputEnergy = buf.sumSquares();
+
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	CHECK(buf.hasFinite());
+	CHECK(buf.sumSquares() > 0);
+	// Should preserve most energy
+	CHECK(buf.sumSquares() > inputEnergy / 2);
+}
+
+TEST(FilterTests, VocoderWarpChangesSpectrum) {
+	deluge::dsp::filter::VocoderFilter f{};
+	f.reset(false);
+	f.dryFade = 0;
+	f.wetLevel = ONE_Q31;
+
+	// Mock modulator bus audio (needed for vocoder analysis)
+	AudioEngine::audioBlockSequence = 1;
+	for (int i = 0; i < SSI_TX_BUFFER_NUM_SAMPLES; i++) {
+		AudioEngine::internalBusses[0].slots[0][i] = {1000000, 1000000};
+	}
+
+	// Configure with linear warp (0.5)
+	f.configure(ONE_Q31 / 2, ONE_Q31 / 2, FilterMode::VOCODER, ONE_Q31 / 2, ONE_Q31, 0, 0);
+
+	Buffer b1;
+	fillNoise(b1);
+	f.filterMono(b1.ptr(), b1.ptr() + kSamples, 1);
+	int64_t energyLinear = b1.sumSquares();
+
+	// Configure with "explode" warp
+	f.reset(false);
+	f.configure(ONE_Q31 / 2, ONE_Q31 / 2, FilterMode::VOCODER, ONE_Q31, ONE_Q31, 0, 0);
+
+	Buffer b2;
+	fillNoise(b2);
+	f.filterMono(b2.ptr(), b2.ptr() + kSamples, 1);
+	int64_t energyExplode = b2.sumSquares();
+
+	CHECK(energyLinear > 0);
+	CHECK(energyExplode > 0);
+	CHECK(energyLinear != energyExplode);
+}
+
+TEST(FilterTests, ExciterGatingBlocksSilence) {
+	deluge::dsp::filter::CombFilter f{};
+	f.reset(false);
+	f.dryFade = 0;
+	f.wetLevel = ONE_Q31;
+
+	// Set threshold to ~25%
+	int32_t threshold = -1073741824;
+
+	// 1. Modulator bus has SILENCE
+	AudioEngine::audioBlockSequence = 1;
+	for (int i = 0; i < SSI_TX_BUFFER_NUM_SAMPLES; i++) {
+		AudioEngine::internalBusses[0].slots[0][i] = {0, 0};
+	}
+
+	// Configure resonator with Bus 0 and threshold
+	f.configure(ONE_Q31 / 4, ONE_Q31 / 2, FilterMode::RESONATOR, 0, ONE_Q31, 0, 0, threshold);
+
+	Buffer buf;
+	fillNoise(buf);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	// Output should be zero because gate is closed (modulator < threshold)
+	CHECK_EQUAL(0, buf.sumSquares());
+
+	// 2. Modulator bus has AUDIO (above threshold)
+	for (int i = 0; i < SSI_TX_BUFFER_NUM_SAMPLES; i++) {
+		AudioEngine::internalBusses[0].slots[0][i] = {ONE_Q31 / 2, ONE_Q31 / 2};
+	}
+
+	// Set threshold to 0%
+	f.configure(ONE_Q31 / 4, ONE_Q31 / 2, FilterMode::RESONATOR, 0, ONE_Q31, 0, 0, -2147483648);
+
+	fillNoise(buf);
+	f.filterMono(buf.ptr(), buf.ptr() + kSamples, 1);
+
+	// Output should now have energy
+	CHECK(buf.sumSquares() > 0);
 }

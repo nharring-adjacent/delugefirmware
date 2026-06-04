@@ -146,6 +146,9 @@ public:
 
 	bool skippingRendering = true;
 
+	int32_t audioModBusIndex = -1;
+	int32_t audioModAmount = 0;
+
 	std::bitset<kNumExpressionDimensions> expressionSourcesChangedAtSynthLevel{0};
 
 	// I really didn't want to store these here, since they're stored in the ParamManager, but.... complications! Always
@@ -167,10 +170,11 @@ public:
 
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
+	bool isSound() const override { return true; }
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
-	void render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
+	void render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
 	            int32_t sideChainHitPending, int32_t reverbAmountAdjust = 134217728,
 	            bool shouldLimitDelayFeedback = false, int32_t pitchAdjust = kMaxSampleValue,
 	            SampleRecorder* recorder = nullptr);

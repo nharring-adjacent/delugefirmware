@@ -281,9 +281,12 @@ bool isPatchCableShortcut(int32_t xDisplay, int32_t yDisplay);
 void getPatchCableFromShortcut(int32_t xDisplay, int32_t yDisplay, ParamDescriptor* paramDescriptor);
 
 char const* getPatchedParamDisplayName(int32_t p);
+char const* getPatchedParamDisplayName(int32_t p, ModControllableAudio* modControllableAudio);
 /// Get the short version of a param name, for use in the OLED mod matrix display (maximum 10 characters)
 char const* getPatchedParamShortName(ParamType type);
+char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modControllableAudio);
 char const* getParamDisplayName(Kind kind, int32_t p);
+char const* getParamDisplayName(Kind kind, int32_t p, ModControllableAudio* modControllableAudio);
 
 bool paramNeedsLPF(ParamType p, bool fromAutomation);
 

@@ -459,10 +459,11 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 
 		uint32_t phaseIncrement;
 
-		// Sample-osc
+		// Sample-osc or Internal Bus
 		if (sound.getSynthMode() != SynthMode::FM
 		    && (source->oscType == OscType::SAMPLE || source->oscType == OscType::INPUT_L
-		        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO)) {
+		        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO
+		        || (source->oscType >= OscType::BUS_A && source->oscType <= OscType::BUS_D))) {
 
 			int32_t pitchAdjustNeutralValue;
 			if (source->oscType == OscType::SAMPLE) {
@@ -1011,13 +1012,24 @@ skipAutoRelease: {}
 	// Checking if filters should run now happens within the filterset
 	FilterMode lpfMode = doLPF ? sound.lpfMode : FilterMode::OFF;
 	FilterMode hpfMode = doHPF ? sound.hpfMode : FilterMode::OFF;
+
+	int32_t modulatorBusIndex = -1;
+	for (int s = 0; s < kNumSources; s++) {
+		if (sound.sources[s].oscType >= OscType::BUS_A && sound.sources[s].oscType <= OscType::BUS_D) {
+			modulatorBusIndex = util::to_underlying(sound.sources[s].oscType) - util::to_underlying(OscType::BUS_A);
+			if (s == 1)
+				break; // Prefer OSC 2 as modulator
+		}
+	}
+
 	filterGain = filterSet.setConfig(
 	    paramFinalValues[params::LOCAL_LPF_FREQ], paramFinalValues[params::LOCAL_LPF_RESONANCE], lpfMode,
 	    paramFinalValues[params::LOCAL_LPF_MORPH], latchedLpfFormantTable, paramFinalValues[params::LOCAL_HPF_FREQ],
 	    (paramFinalValues[params::LOCAL_HPF_RESONANCE]), // >> StorageManager::devVarA) << StorageManager::devVarA,
 	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], latchedHpfFormantTable,
-	    sound.volumeNeutralValueForUnison << 1, sound.filterRoute, false,
-	    nullptr); // Level adjustment for unison now happens *before* the filter!
+	    sound.volumeNeutralValueForUnison << 1, sound.filterRoute, false, nullptr,
+	    unisonParts[0].sources[0].phaseIncrementStoredValue, modulatorBusIndex,
+	    paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH], sound.audioModBusIndex, sound.audioModAmount);
 
 	SynthMode synthMode = sound.getSynthMode();
 
@@ -2367,6 +2379,35 @@ dontUseCache: {}
 							inputReadPos -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
 						}
 					} while (oscBufferPos != oscBufferEnd);
+				}
+			}
+		}
+
+		// Or internal bus
+		else if (sound.sources[s].oscType >= OscType::BUS_A && sound.sources[s].oscType <= OscType::BUS_D) {
+			int32_t busIndex = util::to_underlying(sound.sources[s].oscType) - util::to_underlying(OscType::BUS_A);
+			uint32_t previousSlot = (AudioEngine::audioBlockSequence - 1) & 3;
+			const std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES>& busBuffer =
+			    AudioEngine::internalBusses[busIndex].slots[previousSlot];
+
+			int32_t* __restrict__ oscBufferPos = oscBuffer;
+			int32_t sourceAmplitudeNow = sourceAmplitude;
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					sourceAmplitudeNow += amplitudeIncrement;
+					const StereoSample& sample = busBuffer[i];
+					*(oscBufferPos++) += multiply_32x32_rshift32(sample.l, sourceAmplitudeNow) << 4;
+					*(oscBufferPos++) += multiply_32x32_rshift32(sample.r, sourceAmplitudeNow) << 4;
+				}
+			}
+			else {
+				for (int32_t i = 0; i < numSamples; i++) {
+					sourceAmplitudeNow += amplitudeIncrement;
+					const StereoSample& sample = busBuffer[i];
+					// Mix stereo bus down to mono if rendering to mono buffer
+					int32_t monoSample = (sample.l >> 1) + (sample.r >> 1);
+					*(oscBufferPos++) += multiply_32x32_rshift32(monoSample, sourceAmplitudeNow) << 4;
 				}
 			}
 		}

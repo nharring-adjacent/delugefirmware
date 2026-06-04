@@ -489,6 +489,14 @@ The Song menu contains the following menu hierarchy:
 			- Drive (DRIV)
 			- SVF Bandpass (SV_B)
 			- SVF Notch (SV_N)
+			- Formant (FRMT)
+			- Comb (COMB)
+			- Tuned Comb (TCOM)
+			- Resonator (RESN)
+			- Vocoder (VOCO)
+			- Freq Shifter (FRQS)
+			- Prism (PRSM)
+			- Phaser (PHSR)
 	- HPF
 		- Frequency (FREQ)
 		- Resonance (RESO)
@@ -688,6 +696,7 @@ The Sound menu contains the following menu hierarchy:
 
 	- Volume (VOLU)
 	- Pan
+	- Output Bus (OBUS)
 	- Master Transpose (TRAN)
 	- Synth Mode (MODE) - in Synth's and Kit row's that have loaded a Synth preset
 		- Subtractive
@@ -797,6 +806,14 @@ The Sound menu contains the following menu hierarchy:
 			- Drive (DRIV)
 			- SVF Bandpass (SV_B)
 			- SVF Notch (SV_N)
+			- Formant (FRMT)
+			- Comb (COMB)
+			- Tuned Comb (TCOM)
+			- Resonator (RESN)
+			- Vocoder (VOCO)
+			- Freq Shifter (FRQS)
+			- Prism (PRSM)
+			- Phaser (PHSR)
 		- Drive (DRIV) (if 12DB/24DB/Drive mode is selected) or Morph (MORP) (if SVF mode is selected)
 	- HPF
 		- Frequency (FREQ)
@@ -1267,6 +1284,14 @@ The Kit FX menu contains the following menu hierarchy:
 			- Drive (DRIV)
 			- SVF Bandpass (SV_B)
 			- SVF Notch (SV_N)
+			- Formant (FRMT)
+			- Comb (COMB)
+			- Tuned Comb (TCOM)
+			- Resonator (RESN)
+			- Vocoder (VOCO)
+			- Freq Shifter (FRQS)
+			- Prism (PRSM)
+			- Phaser (PHSR)
 	- HPF
 		- Frequency (FREQ)
 		- Resonance (RESO)
@@ -1851,6 +1876,14 @@ The Audio Clip menu contains the following menu hierarchy:
 			- Drive (DRIV)
 			- SVF Bandpass (SV_B)
 			- SVF Notch (SV_N)
+			- Formant (FRMT)
+			- Comb (COMB)
+			- Tuned Comb (TCOM)
+			- Resonator (RESN)
+			- Vocoder (VOCO)
+			- Freq Shifter (FRQS)
+			- Prism (PRSM)
+			- Phaser (PHSR)
 	- HPF
 		- Frequency (FREQ)
 		- Resonance (RESO)

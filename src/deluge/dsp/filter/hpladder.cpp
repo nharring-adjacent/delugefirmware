@@ -20,7 +20,8 @@
 namespace deluge::dsp::filter {
 
 q31_t HpLadderFilter::setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMode lpfMode, q31_t lpfMorph,
-                                q31_t filterGain) {
+                                q31_t filterGain, uint32_t pitch, int32_t modulatorBusIndex, int32_t release,
+                                int32_t audioModBusIndex, int32_t audioModAmount) {
 	int32_t extraFeedback = 1200000000;
 	morph_ = lpfMorph;
 	curveFrequency(hpfFrequency);

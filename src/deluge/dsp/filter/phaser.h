@@ -30,7 +30,9 @@ class PhaserFilter : public Filter<PhaserFilter> {
 public:
 	PhaserFilter() = default;
 
-	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain);
+	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain,
+	                uint32_t pitch = 0, int32_t modulatorBusIndex = -1, int32_t release = 0,
+	                int32_t audioModBusIndex = -1, int32_t audioModAmount = 0);
 	void doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement);
 	void doFilterStereo(q31_t* startSample, q31_t* endSample);
 	void resetFilter() {

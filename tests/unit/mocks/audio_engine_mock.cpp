@@ -1,11 +1,16 @@
 // Minimal stand-ins for AudioEngine globals that DSP code references at link time.
 // The unit tests don't exercise CPU-degradation paths, so a constant zero suffices.
 
+#include "processing/engines/audio_engine.h"
 #include <cmath>
 #include <cstdint>
 
 namespace AudioEngine {
 int32_t cpuDireness = 0;
+uint32_t audioBlockSequence = 0;
+std::array<InternalBus, kNumInternalBusses> internalBusses;
+std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
+std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> trackRenderMemory;
 
 // DSP files instrument hot paths with AudioEngine::logAction("..."), which expands to
 // a call to this function. In firmware audio_engine.cpp owns the real implementation;
@@ -35,4 +40,7 @@ int32_t instantTan(int32_t input) {
 		scaled = (double)INT32_MAX;
 	}
 	return (int32_t)scaled;
+}
+int32_t quickLog(uint32_t x) {
+	return (int32_t)x;
 }

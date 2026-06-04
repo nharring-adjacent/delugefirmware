@@ -41,7 +41,9 @@ namespace deluge::dsp::filter {
 	} while (currentSample < endSample);
 }
 
-q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain) {
+q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain, uint32_t pitch,
+                          int32_t modulatorBusIndex, int32_t release, int32_t audioModBusIndex,
+                          int32_t audioModAmount) {
 	curveFrequency(freq);
 	// multiply by 1.25 to loosely correct for equivalency to ladders
 	// Caused by the actual svf cutoff being sin inverse of this fc

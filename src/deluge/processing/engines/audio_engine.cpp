@@ -189,6 +189,7 @@ alignas(CACHE_LINE_SIZE) std::array<int32_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reve
 /// one AudioEngine::routine() window. Adding parallel per-Sound rendering would require
 /// making this per-task (e.g. one buffer per render thread / scheduler slot).
 alignas(CACHE_LINE_SIZE) std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
+alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> trackRenderMemory;
 
 StereoSample* renderingBufferOutputPos = renderingMemory.begin();
 StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
@@ -203,6 +204,9 @@ uint32_t saddr;
 
 deluge::fast_vector<Sound*> sounds;
 TaskID routine_task_id = -1;
+
+uint32_t audioBlockSequence = 0;
+std::array<InternalBus, kNumInternalBusses> internalBusses;
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
 void init() {
@@ -609,6 +613,13 @@ void renderAudio(size_t numSamples) {
 
 	memset(&renderingMemory, 0, renderingBuffer.size_bytes());
 	memset(&reverbMemory, 0, reverbBuffer.size_bytes());
+
+	// Update sequence and clear current bus slots
+	audioBlockSequence++;
+	uint32_t currentSlot = audioBlockSequence & 3;
+	for (int i = 0; i < kNumInternalBusses; i++) {
+		memset(internalBusses[i].slots[currentSlot].data(), 0, numSamples * sizeof(StereoSample));
+	}
 
 	if (sideChainHitPending != 0) {
 		timeLastSideChainHit = audioSampleTimer;

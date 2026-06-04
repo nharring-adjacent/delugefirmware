@@ -150,7 +150,8 @@ constexpr int32_t kNumTables = sizeof(kAllTables) / sizeof(PresetTable);
 }
 
 q31_t FormantFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode*/, q31_t morph, q31_t filterGain,
-                               q31_t tableIndexQ31) {
+                               q31_t tableIndexQ31, uint32_t pitch, int32_t modulatorBusIndex, int32_t release,
+                               int32_t audioModBusIndex, int32_t audioModAmount) {
 	// Frequency knob → overall formant shift in [0.25x, 4.0x] (two octaves each way).
 	if (frequency != lastFreq_ || cachedFreqShift_ <= 0.0f) {
 		// Removed lshiftAndSaturate<5> bug.

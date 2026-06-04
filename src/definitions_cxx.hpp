@@ -311,6 +311,10 @@ enum class PatchSource : uint8_t {
 	VELOCITY,
 	NOTE,
 	RANDOM,
+	BUS_A,
+	BUS_B,
+	BUS_C,
+	BUS_D,
 	NONE,
 
 	// Used for shortcuts
@@ -381,11 +385,15 @@ enum class OscType : uint8_t {
 	INPUT_L,
 	INPUT_R,
 	INPUT_STEREO,
+	BUS_A,
+	BUS_B,
+	BUS_C,
+	BUS_D,
 };
 
 constexpr OscType kLastRingmoddableOscType = OscType::WAVETABLE;
 constexpr int32_t kNumOscTypesRingModdable = util::to_underlying(kLastRingmoddableOscType) + 1;
-constexpr int32_t kNumOscTypes = util::to_underlying(OscType::INPUT_STEREO) + 1;
+constexpr int32_t kNumOscTypes = util::to_underlying(OscType::BUS_D) + 1;
 
 // Casio CZ-style phase-distortion shape selector. Stored per Source when oscType == PHASE_DISTORTION.
 enum class CzShape : uint8_t {

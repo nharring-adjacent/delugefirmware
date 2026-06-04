@@ -2467,8 +2467,35 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
 		ENTER_CRITICAL_SECTION();
 		if (output->shouldRenderInSong()) {
-			output->renderOutput(modelStack, outputBuffer, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
+			std::span<StereoSample> trackScratch{AudioEngine::trackRenderMemory.data(), outputBuffer.size()};
+			memset(trackScratch.data(), 0, trackScratch.size_bytes());
+
+			output->renderOutput(modelStack, trackScratch, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
 			                     !isClipActiveNow, isClipActiveNow);
+
+			// Add to Master if requested
+			if (output->destinations & Output::MASTER) {
+				std::ranges::transform(outputBuffer, trackScratch, outputBuffer.begin(), std::plus{});
+			}
+
+			// Add to Buses
+			uint32_t currentSlot = AudioEngine::audioBlockSequence & 3;
+			if (output->destinations & Output::BUS_A) {
+				auto& busBuf = AudioEngine::internalBusses[0].slots[currentSlot];
+				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
+			}
+			if (output->destinations & Output::BUS_B) {
+				auto& busBuf = AudioEngine::internalBusses[1].slots[currentSlot];
+				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
+			}
+			if (output->destinations & Output::BUS_C) {
+				auto& busBuf = AudioEngine::internalBusses[2].slots[currentSlot];
+				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
+			}
+			if (output->destinations & Output::BUS_D) {
+				auto& busBuf = AudioEngine::internalBusses[3].slots[currentSlot];
+				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
+			}
 		}
 		EXIT_CRITICAL_SECTION();
 #if DO_AUDIO_LOG

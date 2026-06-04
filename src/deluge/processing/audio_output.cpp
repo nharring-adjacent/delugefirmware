@@ -94,7 +94,7 @@ void AudioOutput::cloneFrom(ModControllableAudio* other) {
 	}
 }
 
-void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
+void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                                int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
                                bool isClipActive) {
 
@@ -102,7 +102,7 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(activeClip);
 
-	GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, output, reverbBuffer,
+	GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, targetBuffer, reverbBuffer,
 	                                      reverbAmountAdjust, sideChainHitPending, shouldLimitDelayFeedback,
 	                                      isClipActive, OutputType::AUDIO, recorder);
 }

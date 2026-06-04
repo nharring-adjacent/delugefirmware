@@ -145,6 +145,7 @@
 #include "gui/menu_item/osc/source/wave_index.h"
 #include "gui/menu_item/osc/sync.h"
 #include "gui/menu_item/osc/type.h"
+#include "gui/menu_item/output_destination.h"
 #include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cables.h"
 #include "gui/menu_item/patched_param/integer.h"
@@ -669,6 +670,8 @@ UnpatchedParam globalPitchMenu{STRING_FOR_PITCH, params::UNPATCHED_PITCH_ADJUST}
 // Pan
 unpatched_param::Pan globalPanMenu{STRING_FOR_PAN, params::UNPATCHED_PAN};
 
+OutputDestinationSelection outputDestinationMenu{STRING_FOR_OUTPUT_BUS};
+
 HorizontalMenu songMasterMenu{
     STRING_FOR_MASTER,
     {
@@ -683,6 +686,7 @@ HorizontalMenu kitClipMasterMenu{
         &globalLevelMenu,
         &globalPanMenu,
         &globalPitchMenu,
+        &outputDestinationMenu,
     },
 };
 
@@ -1369,11 +1373,11 @@ PatchCables patchCablesMenu{STRING_FOR_MOD_MATRIX};
 
 HorizontalMenu soundMasterMenu{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &masterTransposeMenu, &vibratoMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &masterTransposeMenu, &vibratoMenu},
 };
 HorizontalMenu soundMasterMenuWithoutVibrato{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &masterTransposeMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &masterTransposeMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};

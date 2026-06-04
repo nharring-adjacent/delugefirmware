@@ -67,6 +67,7 @@ public:
 	                                 int32_t readAutomationUpToPos);
 	static void initParams(ParamManager* paramManager);
 	virtual void wontBeRenderedForAWhile();
+	virtual bool isSound() const { return false; }
 	void beginStutter(ParamManagerForTimeline* paramManager);
 	void endStutter(ParamManagerForTimeline* paramManager);
 	virtual ModFXType getModFXType() = 0;

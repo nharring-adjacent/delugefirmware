@@ -6,44 +6,60 @@
 
 The goal is to elevate the Deluge from a linear groovebox into a flexible, semi-modular sound design environment. By allowing tracks to route audio into internal busses—and allowing other tracks to use those busses as oscillator sources—we unlock advanced techniques like:
 *   **Track-level Processing:** Running a drum kit through a dedicated, sequenced Comb or Formant filter track.
+*   **Parallel Processing:** Splitting a signal into dry and wet paths for complex mixing.
 *   **Cascading Effects:** Creating complex, multi-stage effect chains across multiple tracks.
 *   **Unstable Feedback Loops:** Routing a bus back into itself through a resonant filter or delay to create controlled (or uncontrolled) bursts of chaotic, colored sound.
 
-## 2. Architectural Strategy: The 1-Block Delay
+## 2. Architectural Strategy: Sequence-Indexed Ring Buffer
 
-The primary challenge of internal routing in a block-based audio engine is **Execution Order**. If Track B processes audio from Track A, Track A must be rendered first.
+To ensure $100\%$ safe feedback loops and a deterministic processing order without complex topological sorting, we adopt a **Sequence-Indexed Ring Buffer** (inspired by the LMAX Disruptor philosophy).
 
-Instead of implementing a complex, zero-latency topological sort (which explicitly forbids feedback loops and crashes if a cycle is detected), we will adopt the **1-Block Delay (Modular) Approach**:
-*   Audio written to a bus during the *current* 128-sample rendering block becomes the read source for the *next* rendering block.
-*   **Latency Cost:** At 44.1kHz, a 128-sample block introduces **~2.9ms** of latency per bus hop. In a groovebox/musical context, this is imperceptible (equivalent to standing 3 feet further from a speaker) and eliminates phase-cancellation issues common in parallel zero-latency routing.
-*   **The Massive Benefit:** It makes **feedback loops 100% safe**. A track can read from Bus A, process it, and write it back to Bus A without stalling the engine.
+### 2.1 The 1-Block Modular Delay
+*   **Global Sequence:** `AudioEngine` maintains a monotonic `uint32_t audioBlockSequence` incremented at the start of every 128-sample block.
+*   **Write/Read Offset:** Tracks always write to the "current" slot (`sequence & 3`). Oscillators (Bus Sources) always read from the "previous" slot (`(sequence - 1) & 3`).
+*   **Latency Cost:** At 44.1kHz, this introduces a fixed **~2.9ms** of latency per bus hop. This is imperceptible in a musical context and eliminates phase-cancellation issues common in zero-latency parallel routing.
+*   **Feedback Safety:** Feedback loops are structurally safe. A track can read from Bus A and write back to Bus A without ever "catching up" to its own write pointer within the same block.
 
 ## 3. Implementation Plan
 
 ### 3.1 Audio Engine Modifications
-1.  **Bus Memory:** Allocate 2 to 4 global stereo buffers in `AudioEngine` (e.g., `busAMemory`, `busBMemory`), parallel to `renderingMemory` and `reverbMemory`. Cost is negligible (~1KB per stereo bus).
-2.  **State Management:** Maintain two pointers per bus: a "Write Buffer" (cleared at the start of each block) and a "Read Buffer" (containing the finalized audio from the previous block). Swap them at the end of `AudioEngine::renderAudio`.
-3.  **Output Routing:** Add a `TargetBus` option to the Track/Output settings (currently hardcoded to Master/Output). During `Song::renderAudio`, tracks mix their output into the selected bus buffer instead of `renderingBuffer`.
+1.  **Bus Allocation:** Allocate 4 global stereo buses in `AudioEngine`. Each bus consists of 4 slots (ring buffer) of `StereoSample[128]`.
+2.  **Alignment:** Buffers must be **cache-line aligned** (32/64 bytes) to ensure maximum throughput for NEON/SIMD operations.
+3.  **RAM Budget:** 4 buses * 4 slots * 128 samples * 8 bytes = ~8KB. This is statically allocated to prevent heap fragmentation.
+4.  **Block Lifecycle:** 
+    *   Increment `audioBlockSequence`.
+    *   Clear the write-slots for all buses for the new sequence.
+    *   Render the song.
 
-### 3.2 Voice Engine Modifications (The "Bus Oscillator")
-1.  **New OscTypes:** Add `OscType::BUS_A`, `OscType::BUS_B`, etc., to the `OscType` enum, handled similarly to the existing physical `INPUT_L` and `INPUT_STEREO` types.
-2.  **DSP Integration:** When a synth voice uses a Bus oscillator, it simply reads the interleaved stereo samples from that bus's "Read Buffer".
-3.  **Polyphony & MIDI:** Because the bus is treated as an oscillator, it inherits the Deluge's entire polyphonic voice architecture for free. 
+### 3.2 Output Engine Refactor (Multi-Destination)
+1.  **Signature Change:** Update `Output::renderOutput` to take a `std::span<StereoSample> targetBuffer`.
+2.  **Routing Logic:** Tracks now support a list of destinations. In `Song::renderAudio`, for each output:
+    *   If routed to Master: Render into `masterBuffer`.
+    *   If routed to Bus X: Render into `bus[X].buffer[sequence & 3]`.
+    *   **Multi-Fan-out:** A track can render its block once and `addStereo` it to multiple target buffers (Master + Busses).
 
-### 3.3 Conditional Feedback & "Playing" the Bus
-By routing audio into a synth track via a Bus Oscillator, we gain immense power without writing new DSP:
-*   **Rhythmic Gating:** To rhythmically chop or gate a feedback loop, the user simply draws notes on the Synth track's sequencer.
-*   **Probability:** The existing `UNPATCHED_NOTE_PROBABILITY` dictates whether the feedback loop opens on a given sequencer step.
-*   **Modulation:** LFOs, Envelopes, and Sidechain compression can all modulate the VCA of the "Bus Synth," making the feedback loop pump or swell dynamically.
+### 3.3 Voice Engine Modifications (The "Bus Oscillator")
+1.  **New OscTypes:** Add `OscType::BUS_A` through `OscType::BUS_D` to the `OscType` enum.
+2.  **Rendering Path:** Bus Oscillators bypass the periodic oscillator logic (`Oscillator::renderOsc`). Instead, they use the "Live Input" path (`INPUT_L/R/STEREO`).
+3.  **DSP Integration:** In `Voice::render`, if the source is a Bus, it copies the 128-sample block from `bus[X].buffer[(sequence - 1) & 3]` at unity pitch into the voice's processing chain (Filters -> VCA -> Pan).
+4.  **Polyphony:** Busses are treated as polyphonic oscillators, inheriting the Deluge's entire voice architecture (modulation, envelopes, etc.) for free.
 
 ### 3.4 Level-Based "Burst" Conditionals (Future Enhancement)
-To support advanced "unstable topology" tricks (e.g., feedback that only engages on loud snare hits), we can repurpose unused oscillator parameters on the Bus Oscillator.
-*   Using the dynamic naming system, we rename `PULSE WIDTH` to `THRESHOLD` for Bus oscillators.
-*   In the oscillator rendering loop, calculate the RMS of the incoming bus block. If it falls below the `THRESHOLD` parameter, the oscillator outputs silence. This creates gated, burst-like feedback loops perfect for industrial/neuro sound design.
+*   **Threshold Gating:** Repurpose the `PULSE WIDTH` parameter as `THRESHOLD` for Bus oscillators.
+*   **Logic:** Calculate the RMS of the incoming bus block. If it falls below the `THRESHOLD`, the oscillator outputs silence. This allows for gated feedback loops that only engage on transients.
 
 ## 4. Work Breakdown
-- [ ] Add `busMemory` buffers to `AudioEngine`.
-- [ ] Add `OutputTarget` enum (Master, Bus A, Bus B) to `Output`/Track settings and UI.
-- [ ] Add `OscType::BUS_A` and `OscType::BUS_B`.
-- [ ] Update `Voice` to read from the appropriate `busMemory` read-buffer when a Bus `OscType` is selected.
-- [ ] Update UI documentation and parameter naming to reflect the new routing options.
+- [x] **Phase 1: AudioEngine Foundation**
+    - [x] Add `audioBlockSequence` and `busMemory` (aligned) to `AudioEngine`.
+    - [x] Implement bus clearing logic in `AudioEngine::renderAudio`.
+- [x] **Phase 2: Output Refactor**
+    - [x] Update `Output::renderOutput` signature and all implementations (Synth, Kit, Audio).
+    - [x] Add `OutputTarget` bitmask/list to `Output`.
+    - [x] Update `Song::renderAudio` to handle multi-destination routing.
+- [x] **Phase 3: Voice Integration**
+    - [x] Add `OscType::BUS_A-D` to `definitions_cxx.hpp`.
+    - [x] Update `Voice::render` to read from the ring buffer.
+- [x] **Phase 4: UI & Persistence**
+    - [x] Add "Output Bus" selection to track menus.
+    - [x] Update XML serialization to save/load bus routing and multi-routing.
+    - [x] Update parameter naming (PULSE WIDTH -> THRESHOLD) for bus types.

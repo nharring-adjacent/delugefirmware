@@ -27,8 +27,8 @@
 #include "util/functions.h"
 #include <cstring>
 
-void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
-                                      int32_t reverbAmountAdjust, int32_t sideChainHitPending,
+void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer,
+                                      int32_t* reverbBuffer, int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                       bool shouldLimitDelayFeedback, bool isClipActive) {
 	// MIDI / CV arpeggiator
 	if (activeClip) {
@@ -42,7 +42,7 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 
 			ArpReturnInstruction instruction;
 
-			arpeggiator.render(&activeInstrumentClip->arpSettings, &instruction, output.size(), gateThreshold,
+			arpeggiator.render(&activeInstrumentClip->arpSettings, &instruction, targetBuffer.size(), gateThreshold,
 			                   phaseIncrement);
 
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {

@@ -37,7 +37,9 @@ public:
 
 	CombFilter() = default;
 
-	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain);
+	q31_t setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q31_t morph, q31_t filterGain,
+	                uint32_t pitch = 0, int32_t modulatorBusIndex = -1, int32_t release = 0,
+	                int32_t audioModBusIndex = -1, int32_t audioModAmount = 0);
 	void doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement);
 	void doFilterStereo(q31_t* startSample, q31_t* endSample);
 	void resetFilter() {
@@ -54,7 +56,8 @@ public:
 	}
 
 private:
-	[[gnu::always_inline]] inline q31_t doComb(q31_t input, q31_t* buffer, int32_t& idx, q31_t& filterstore);
+	[[gnu::always_inline]] inline q31_t doComb(q31_t input, q31_t* buffer, int32_t& idx, q31_t& filterstore,
+	                                           q31_t modulator = 0);
 
 	q31_t bufferL[kMaxDelay];
 	q31_t bufferR[kMaxDelay];
@@ -67,6 +70,10 @@ private:
 	q31_t feedback;     // Q31
 	q31_t damp1;        // Q31
 	q31_t damp2;        // Q31, = ONE_Q31 - damp1
+	int32_t modulatorBusIndex_ = -1;
+	uint32_t release_ = 0;
+	int32_t audioModBusIndex_ = -1;
+	int32_t audioModAmount_ = 0;
 };
 
 } // namespace deluge::dsp::filter

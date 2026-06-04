@@ -57,6 +57,7 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/song/clip_iterators.cpp
         # For sync tests
         ../../src/deluge/model/sync.cpp
+        mocks/output_mock.cpp
         # For chord tests
         ../../src/deluge/gui/ui/keyboard/chords.cpp
         # For clock output scheduler tests
@@ -70,7 +71,13 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/dsp/filter/filter.cpp
         ../../src/deluge/dsp/filter/comb.cpp
         ../../src/deluge/dsp/filter/formant.cpp
+        ../../src/deluge/dsp/filter/freq_shifter.cpp
         ../../src/deluge/dsp/filter/phaser.cpp
+        ../../src/deluge/dsp/filter/svf.cpp
+        ../../src/deluge/dsp/filter/vocoder.cpp
+        ../../src/deluge/dsp/filter/prism.cpp
+        ../../src/deluge/dsp/filter/lpladder.cpp
+        ../../src/deluge/dsp/filter/hpladder.cpp
 )
 
 add_executable(UnitTests
@@ -90,6 +97,8 @@ add_executable(UnitTests
         arp_flatten_tests.cpp
         formant_mapping_tests.cpp
         formant_mapping_resolution_tests.cpp
+        bus_routing_tests.cpp
+        color_bass_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

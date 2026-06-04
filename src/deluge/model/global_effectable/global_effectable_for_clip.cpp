@@ -48,7 +48,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 // Beware - unlike usual, modelStack might have a NULL timelineCounter.
 [[gnu::hot]] void GlobalEffectableForClip::renderOutput(ModelStackWithTimelineCounter* modelStack,
                                                         ParamManager* paramManagerForClip,
-                                                        std::span<StereoSample> output, int32_t* reverbBuffer,
+                                                        std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                                                         int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                                         bool shouldLimitDelayFeedback, bool isClipActive,
                                                         OutputType outputType, SampleRecorder* recorder) {
@@ -95,7 +95,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 			sidechain.registerHit(sideChainHitPending);
 		}
 		int32_t sidechainOutput =
-		    sidechain.render(output.size(), unpatchedParams->getValue(params::UNPATCHED_SIDECHAIN_SHAPE));
+		    sidechain.render(targetBuffer.size(), unpatchedParams->getValue(params::UNPATCHED_SIDECHAIN_SHAPE));
 
 		int32_t positivePatchedValue =
 		    multiply_32x32_rshift32(sidechainOutput, getSidechainVolumeAmountAsPatchCableDepth(paramManagerForClip))
@@ -109,8 +109,8 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 	compressor.setThreshold(compThreshold);
 
 	alignas(CACHE_LINE_SIZE) StereoSample global_effectable_memory[SSI_TX_BUFFER_NUM_SAMPLES];
-	memset(global_effectable_memory, 0, sizeof(StereoSample) * output.size());
-	std::span<StereoSample> global_effectable_audio{global_effectable_memory, output.size()};
+	memset(global_effectable_memory, 0, sizeof(StereoSample) * targetBuffer.size());
+	std::span<StereoSample> global_effectable_audio{global_effectable_memory, targetBuffer.size()};
 
 	// Render actual Drums / AudioClip
 	renderedLastTime = renderGlobalEffectableForClip(
@@ -154,7 +154,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 	}
 
 	// Add the global effectable data to the output
-	std::ranges::transform(global_effectable_audio, output, output.begin(), std::plus{});
+	std::ranges::transform(global_effectable_audio, targetBuffer, targetBuffer.begin(), std::plus{});
 
 	postReverbVolumeLastTime = postReverbVolume;
 
@@ -166,7 +166,7 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 		if (result) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsButNoNoteRow(this, paramManagerForClip);
-			paramManagerForClip->toForTimeline()->tickSamples(output.size(), modelStackWithThreeMainThings);
+			paramManagerForClip->toForTimeline()->tickSamples(targetBuffer.size(), modelStackWithThreeMainThings);
 		}
 	}
 }

@@ -182,7 +182,7 @@ private:
 
 	// Kit Arp
 	void setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-	                                ParamManager* paramManager, std::span<StereoSample> output);
+	                                ParamManager* paramManager, std::span<StereoSample> targetBuffer);
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = nullptr);
-	void renderNonAudioArpPostOutput(std::span<StereoSample> output);
+	void renderNonAudioArpPostOutput(std::span<StereoSample> targetBuffer);
 };

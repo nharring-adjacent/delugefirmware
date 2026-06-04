@@ -255,6 +255,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		}
 		writer.writeAttribute("isArmedForRecording", armedForRecording);
 		writer.writeAttribute("activeModFunction", modKnobMode);
+		writer.writeAttribute("destinations", destinations);
 
 		if (clipInstances.getNumElements()) {
 			writer.insertCommaIfNeeded();
@@ -329,6 +330,10 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 	else if (!strcmp(tagName, "activeModFunction")) {
 		modKnobMode = reader.readTagOrAttributeValueInt();
+	}
+
+	else if (!strcmp(tagName, "destinations")) {
+		destinations = reader.readTagOrAttributeValueInt();
 	}
 
 	else if (!strcmp(tagName, "colour")) {

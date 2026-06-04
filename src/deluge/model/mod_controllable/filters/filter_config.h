@@ -28,6 +28,11 @@ enum class FilterMode {
 	TRANSISTOR_24DB_DRIVE, // filter logic relies on ladders being first and contiguous
 	FORMANT,               // LPF-slot only: vowels + fricatives (MORPH = vowel index)
 	COMB,                  // LPF-slot only: feedback comb with damping (MORPH = damp)
+	TUNED_COMB,            // LPF-slot only: pitch-tracking comb filter
+	RESONATOR,             // LPF-slot only: resonator bank
+	VOCODER,               // LPF-slot only: sidechained vocoder
+	FREQ_SHIFTER,          // LPF-slot only: Bode frequency shifter
+	PRISM,                 // LPF-slot only: harmonic prism (spectral dispersion)
 	PHASER,                // LPF-slot only: 4-stage allpass cascade (MORPH = feedback)
 	SVF_BAND,              // first HPF mode
 	SVF_NOTCH,             // last LPF mode
@@ -78,10 +83,10 @@ enum LpLadderType { LP12, LP24, DRIVE };
 constexpr uint8_t kNumLadders = 3;
 enum FormantType { FORMANT_SINGLE };
 constexpr uint8_t kNumFormants = 1;
-enum CombType { COMB_SINGLE };
-constexpr uint8_t kNumCombs = 1;
-enum PhaserType { PHASER_SINGLE };
-constexpr uint8_t kNumPhasers = 1;
+enum CombType { COMB_SINGLE, TUNED, RESONATOR, VOCODER_TYPE };
+constexpr uint8_t kNumCombs = 4;
+enum PhaserType { PHASER_SINGLE, FREQ_SHIFTER_TYPE, PRISM_TYPE };
+constexpr uint8_t kNumPhasers = 3;
 enum SVFType { BAND, NOTCH };
 constexpr uint8_t kNumSVF = 2;
 enum HPFType { HP12 };
@@ -132,12 +137,29 @@ public:
 			type = FormantType::FORMANT_SINGLE;
 			break;
 		case FilterMode::COMB:
+		case FilterMode::TUNED_COMB:
+		case FilterMode::RESONATOR:
+		case FilterMode::VOCODER:
 			family = FilterFamily::COMB;
-			type = CombType::COMB_SINGLE;
+			if (mode == FilterMode::COMB)
+				type = CombType::COMB_SINGLE;
+			else if (mode == FilterMode::TUNED_COMB)
+				type = CombType::TUNED;
+			else if (mode == FilterMode::RESONATOR)
+				type = CombType::RESONATOR;
+			else
+				type = CombType::VOCODER_TYPE;
 			break;
 		case FilterMode::PHASER:
+		case FilterMode::FREQ_SHIFTER:
+		case FilterMode::PRISM:
 			family = FilterFamily::PHASER;
-			type = PhaserType::PHASER_SINGLE;
+			if (mode == FilterMode::PHASER)
+				type = PhaserType::PHASER_SINGLE;
+			else if (mode == FilterMode::FREQ_SHIFTER)
+				type = PhaserType::FREQ_SHIFTER_TYPE;
+			else
+				type = PhaserType::PRISM_TYPE;
 			break;
 		}
 	}
@@ -158,6 +180,9 @@ public:
 		case FilterFamily::FORMANT:
 			return shortName ? l10n::String::STRING_FOR_VOWEL_SHORT : l10n::String::STRING_FOR_VOWEL;
 		case FilterFamily::COMB:
+			if (type == CombType::VOCODER_TYPE) {
+				return shortName ? l10n::String::STRING_FOR_WARP_SHORT : l10n::String::STRING_FOR_WARP;
+			}
 			return shortName ? l10n::String::STRING_FOR_DAMPING_SHORT : l10n::String::STRING_FOR_DAMPING;
 		case FilterFamily::PHASER:
 			return shortName ? l10n::String::STRING_FOR_FEEDBACK_SHORT : l10n::String::STRING_FOR_FEEDBACK;

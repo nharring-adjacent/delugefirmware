@@ -315,11 +315,13 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 	// Saturation ------------------------------------------------------------------------------
 	int32_t saturationValue = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SATURATION);
 	if (saturationValue > -2147483648) {
-		uint32_t saturationAmount = (uint32_t)(saturationValue + 2147483648) >> 27; // 0 to 15
+		uint32_t saturationAmount = (uint32_t)(saturationValue + 2147483648) >> 28; // 0 to 15
 		if (saturationAmount > 0) {
 			for (StereoSample& sample : buffer) {
-				sample.l = getTanHAntialiased(sample.l, &lastSaturationTanHWorkingValue[0], saturationAmount);
-				sample.r = getTanHAntialiased(sample.r, &lastSaturationTanHWorkingValue[1], saturationAmount);
+				sample.l = getTanHAntialiased(sample.l, &lastSaturationTanHWorkingValue[0], saturationAmount)
+				           << saturationAmount;
+				sample.r = getTanHAntialiased(sample.r, &lastSaturationTanHWorkingValue[1], saturationAmount)
+				           << saturationAmount;
 			}
 		}
 	}

@@ -89,7 +89,7 @@ void SoundInstrument::cutAllSound() {
 	Sound::killAllVoices();
 }
 
-void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
+void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                                    int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                    bool shouldLimitDelayFeedback, bool isClipActive) {
 	// this should only happen in the rare case that this is called while replacing an instrument but after the clips
@@ -106,8 +106,8 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 		compressor.gainReduction = 0;
 	}
 	else {
-		Sound::render(modelStackWithThreeMainThings, output, reverbBuffer, sideChainHitPending, reverbAmountAdjust,
-		              shouldLimitDelayFeedback, kMaxSampleValue, recorder);
+		Sound::render(modelStackWithThreeMainThings, targetBuffer, reverbBuffer, sideChainHitPending,
+		              reverbAmountAdjust, shouldLimitDelayFeedback, kMaxSampleValue, recorder);
 	}
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
@@ -126,7 +126,7 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 		}
 		if (anyInterpolating) {
 yesTickParamManagerForClip:
-			modelStackWithThreeMainThings->paramManager->toForTimeline()->tickSamples(output.size(),
+			modelStackWithThreeMainThings->paramManager->toForTimeline()->tickSamples(targetBuffer.size(),
 			                                                                          modelStackWithThreeMainThings);
 		}
 		else {
@@ -193,7 +193,7 @@ yesTickParamManagerForClip:
 			if (result) {
 				modelStackWithThreeMainThings->setNoteRow(thisNoteRow, thisNoteRow->y);
 				modelStackWithThreeMainThings->paramManager = &thisNoteRow->paramManager;
-				thisNoteRow->paramManager.tickSamples(output.size(), modelStackWithThreeMainThings);
+				thisNoteRow->paramManager.tickSamples(targetBuffer.size(), modelStackWithThreeMainThings);
 			}
 		}
 	}

@@ -226,7 +226,22 @@ extern StereoFloatSample approxRMSLevel;
 extern AbsValueFollower envelopeFollower;
 extern TaskID routine_task_id;
 extern std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
+extern std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> trackRenderMemory;
 void feedReverbBackdoorForGrain(int index, q31_t value);
+
+/// @brief Global sequence counter for internal audio busses.
+/// Incremented at the start of every 128-sample block.
+extern uint32_t audioBlockSequence;
+
+/// @brief Internal audio buses.
+/// Each bus consists of 4 ring-buffer slots (inspired by LMAX Disruptor) to allow
+/// for deterministic 1-block delay and 100% safe feedback loops.
+/// Aligned to cache line for optimal NEON throughput.
+struct InternalBus {
+	alignas(CACHE_LINE_SIZE) std::array<std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES>, 4> slots;
+};
+constexpr int kNumInternalBusses = 4;
+extern std::array<InternalBus, kNumInternalBusses> internalBusses;
 
 /// returns whether a voice is allowed to start right now - otherwise it should be deferred to the next tick
 bool allowedToStartVoice();

@@ -662,7 +662,7 @@ yesTickParamManager:
 	return rendered;
 }
 
-void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
+void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                        int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
                        bool isClipActive) {
 
@@ -672,7 +672,7 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, i
 	// Beware - modelStackWithThreeMainThings might have a NULL timelineCounter
 
 	// Kit arp, get arp settings, perform setup and render arp pre-output
-	setupAndRenderArpPreOutput(modelStackWithTimelineCounter, paramManager, output);
+	setupAndRenderArpPreOutput(modelStackWithTimelineCounter, paramManager, targetBuffer);
 
 	// if you're exporting drum stems and includeKitFX configuration setting is disabled
 	// render kit row without kit affect entire FX (but leave in kit affect entire pitch adjustment)
@@ -684,22 +684,22 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, i
 		    getFinalParameterValueExp(kMaxSampleValue, unpatchedParams->getValue(params::UNPATCHED_PITCH_ADJUST) >> 3);
 
 		GlobalEffectableForClip::renderedLastTime = renderGlobalEffectableForClip(
-		    modelStackWithTimelineCounter, output, nullptr, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
+		    modelStackWithTimelineCounter, targetBuffer, nullptr, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
 		    shouldLimitDelayFeedback, isClipActive, pitchAdjust, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
-		GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, output, reverbBuffer,
+		GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, targetBuffer, reverbBuffer,
 		                                      reverbAmountAdjust, sideChainHitPending, shouldLimitDelayFeedback,
 		                                      isClipActive, OutputType::KIT, recorder);
 	}
 
 	// For Midi and Gate rows, we need to call the render method of the arpeggiator post-output
-	renderNonAudioArpPostOutput(output);
+	renderNonAudioArpPostOutput(targetBuffer);
 }
 
 void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-                                     ParamManager* paramManager, std::span<StereoSample> output) {
+                                     ParamManager* paramManager, std::span<StereoSample> targetBuffer) {
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings == nullptr) {
 		return;
@@ -718,7 +718,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 		                              cableToExpParamShortcut(unpatchedParams->getValue(params::UNPATCHED_ARP_RATE))));
 
 		ArpReturnInstruction kitInstruction;
-		arpeggiator.render(arpSettings, &kitInstruction, output.size(), gateThreshold, phaseIncrement);
+		arpeggiator.render(arpSettings, &kitInstruction, targetBuffer.size(), gateThreshold, phaseIncrement);
 
 		if (kitInstruction.glideNoteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 			// Glide note off
@@ -789,7 +789,7 @@ ArpeggiatorSettings* Kit::getArpSettings(InstrumentClip* clip) {
 	}
 }
 
-void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
+void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> targetBuffer) {
 	if (activeClip == nullptr) {
 		return;
 	}
@@ -812,8 +812,8 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 			                              cableToExpParamShortcut(nonAudioDrum->arpSettings.rate)));
 
 			ArpReturnInstruction instruction;
-			nonAudioDrum->arpeggiator.render(&nonAudioDrum->arpSettings, &instruction, output.size(), gateThreshold,
-			                                 phaseIncrement);
+			nonAudioDrum->arpeggiator.render(&nonAudioDrum->arpSettings, &instruction, targetBuffer.size(),
+			                                 gateThreshold, phaseIncrement);
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;

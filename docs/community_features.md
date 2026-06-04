@@ -484,6 +484,19 @@ which track to record from. The source can also be selected by pressing a clip's
 
 - ([#3794]) Added toggle in `SETTINGS > DEFAULTS > UI > USE SHARPS(#) (SHRP)` to allow users to choose which accidentals to display. When enabled in OLED mode, notes will be displayed as A# or D#, as they did prior to this change. When disabled, notes will be displayed as B♭ or E♭. In 7SEG mode, a dot is used to indicade when the note has the configured accidental. If selected, `D.` will mean D#. If not selected, `D.` will mean D♭.
 
+#### 3.37 - Internal Audio Busses & Color Bass Toolkit
+
+- ([#XXXX]) A comprehensive semi-modular sound design environment and DSP toolkit.
+    - **Internal Audio Busses**: Every track can be routed to the **Master** mix and/or four internal buses (**Bus A, B, C, D**). This allows for parallel processing and stable feedback loops with a deterministic 1-block delay (~2.9ms). Access via `MASTER > Output Bus (OBUS)`.
+    - **Bus Oscillators**: Synth tracks can use internal buses as unity-pitch oscillator sources, allowing any track to act as a polyphonic processor for another track's audio.
+    - **Spectral DSP Toolkit**:
+        - **Vocoder (`VOCODER`)**: An 8-band sidechained analysis/synthesis engine with **Spectral Warping** (`WARP`) for spectral explosion effects.
+        - **Tuned Comb & Resonator**: Precision-tuned physical modeling filters that track sequencer notes. Includes **Exciter Gating** to "strike" resonators using transients from an internal bus.
+        - **Frequency Shifter (`FRQS`)**: A Bode shifter with internal feedback for metallic textures and spectral delays.
+        - **Harmonic Prism (`PRSM`)**: An 8-stage tuned allpass cascade for spectral dispersion and shimmering crystalline tails.
+    - **Audio-Rate Modulation**: Internal buses can be patched to the **LPF Frequency** in the modulation matrix for true audio-rate filter growls and FM textures.
+    - For a detailed description, refer to the feature documentation: [Internal Audio Busses & Color Bass Toolkit Documentation]
+
 ## 4. New Features Added
 
 Here is a list of features that have been added to the firmware as a list, grouped by category:
@@ -1825,5 +1838,7 @@ different firmware
 [Chord Keyboard Documentation]: features/chord_keyboard.md
 
 [Note / Note Row Editor Documentation]: features/note_noterow_editor.md
+
+[Internal Audio Busses & Color Bass Toolkit Documentation]: features/internal_busses_color_bass.md
 
 [Save / Load Patterns feature ]: features/save_load_patterns.md
