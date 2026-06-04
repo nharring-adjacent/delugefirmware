@@ -53,11 +53,13 @@ constexpr FilterMode lastLpfMode = FilterMode::SVF_NOTCH;
 // HPF modes, edit this array and the matching menu options list in
 // gui/menu_item/filter/mode.h together.
 constexpr FilterMode kHpfModes[] = {
-    FilterMode::FORMANT,   //
-    FilterMode::PHASER,    //
-    FilterMode::SVF_BAND,  //
-    FilterMode::SVF_NOTCH, //
-    FilterMode::HPLADDER,  //
+    FilterMode::FORMANT,      //
+    FilterMode::PHASER,       //
+    FilterMode::FREQ_SHIFTER, //
+    FilterMode::PRISM,        //
+    FilterMode::SVF_BAND,     //
+    FilterMode::SVF_NOTCH,    //
+    FilterMode::HPLADDER,     //
 };
 constexpr int32_t kNumHPFModes = sizeof(kHpfModes) / sizeof(kHpfModes[0]);
 constexpr FilterMode firstHPFMode = kHpfModes[0];
