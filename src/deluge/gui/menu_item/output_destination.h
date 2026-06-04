@@ -16,56 +16,41 @@
  */
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/menu_item/selection.h"
+#include "gui/menu_item/toggle.h"
 #include "model/output.h"
 #include "model/song/song.h"
 
 namespace deluge::gui::menu_item {
-class OutputDestinationSelection final : public Selection {
+
+/**
+ * @brief A toggle for a specific output destination (Master, Bus A, etc.)
+ */
+class OutputRoutingToggle final : public Toggle {
 public:
-	using Selection::Selection;
-	void readCurrentValue() override {
-		uint8_t d = getCurrentOutput()->destinations;
-		if (d & Output::BUS_A)
-			this->setValue(1);
-		else if (d & Output::BUS_B)
-			this->setValue(2);
-		else if (d & Output::BUS_C)
-			this->setValue(3);
-		else if (d & Output::BUS_D)
-			this->setValue(4);
-		else
-			this->setValue(0); // MASTER
-	}
+	OutputRoutingToggle(l10n::String name, Output::Destination mask) : Toggle(name), mask_(mask) {}
+
+	void readCurrentValue() override { this->setValue((getCurrentOutput()->destinations & mask_) != 0); }
+
 	void writeCurrentValue() override {
-		int32_t val = this->getValue();
-		uint8_t d = 0;
-		switch (val) {
-		case 0:
-			d = Output::MASTER;
-			break;
-		case 1:
-			d = Output::BUS_A;
-			break;
-		case 2:
-			d = Output::BUS_B;
-			break;
-		case 3:
-			d = Output::BUS_C;
-			break;
-		case 4:
-			d = Output::BUS_D;
-			break;
+		if (this->getValue()) {
+			getCurrentOutput()->destinations |= mask_;
 		}
-		getCurrentOutput()->destinations = d;
+		else {
+			// Prevent track from having NO destinations (otherwise it would be stuck in silence)
+			// But allow it if there is at least one other destination.
+			if ((getCurrentOutput()->destinations & ~mask_) != 0) {
+				getCurrentOutput()->destinations &= ~mask_;
+			}
+			else {
+				// Re-force the toggle to ON in the UI if it was the last destination
+				this->setValue(true);
+			}
+		}
 		getCurrentInstrument()->beenEdited();
 	}
 
-	deluge::vector<std::string_view> getOptions(OptType optType) override {
-		(void)optType;
-		return {
-		    "MASTER", "BUS A", "BUS B", "BUS C", "BUS D",
-		};
-	}
+private:
+	Output::Destination mask_;
 };
+
 } // namespace deluge::gui::menu_item

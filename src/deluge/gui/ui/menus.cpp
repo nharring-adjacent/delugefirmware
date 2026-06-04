@@ -670,7 +670,22 @@ UnpatchedParam globalPitchMenu{STRING_FOR_PITCH, params::UNPATCHED_PITCH_ADJUST}
 // Pan
 unpatched_param::Pan globalPanMenu{STRING_FOR_PAN, params::UNPATCHED_PAN};
 
-OutputDestinationSelection outputDestinationMenu{STRING_FOR_OUTPUT_BUS};
+OutputRoutingToggle routingMaster{STRING_FOR_MASTER, Output::MASTER};
+OutputRoutingToggle routingBusA{STRING_FOR_PATCH_SOURCE_BUS_A, Output::BUS_A};
+OutputRoutingToggle routingBusB{STRING_FOR_PATCH_SOURCE_BUS_B, Output::BUS_B};
+OutputRoutingToggle routingBusC{STRING_FOR_PATCH_SOURCE_BUS_C, Output::BUS_C};
+OutputRoutingToggle routingBusD{STRING_FOR_PATCH_SOURCE_BUS_D, Output::BUS_D};
+
+HorizontalMenu outputDestinationMenu{
+    STRING_FOR_OUTPUT_BUS,
+    {
+        &routingMaster,
+        &routingBusA,
+        &routingBusB,
+        &routingBusC,
+        &routingBusD,
+    },
+};
 
 HorizontalMenu songMasterMenu{
     STRING_FOR_MASTER,
