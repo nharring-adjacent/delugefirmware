@@ -543,6 +543,7 @@
     "STRING_FOR_KEYBOARD_LAYOUT_NORNS": "Norns",
     "STRING_FOR_KEYBOARD_LAYOUT_PIANO": "Piano",
     "STRING_FOR_KEYBOARD_LAYOUT_VELOCITY_DRUMS": "Velocity Drums",
+    "STRING_FOR_KEYBOARD_LAYOUT_PROCESSOR": "Processor",
     "STRING_FOR_DX_ERROR_FILE_TOO_SMALL": "error: file too small",
     "STRING_FOR_DX_ERROR_NO_SYSEX_START": "error: no sysex start",
     "STRING_FOR_DX_ERROR_NO_SYSEX_END": "error: no sysex end",

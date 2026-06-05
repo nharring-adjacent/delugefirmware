@@ -1060,6 +1060,7 @@ enum KeyboardLayoutType : uint8_t {
 	KeyboardLayoutTypeChordLibrary,
 	KeyboardLayoutTypeDrums,
 	KeyboardLayoutTypeNorns,
+	KeyboardLayoutTypeProcessor,
 	KeyboardLayoutTypeMaxElement // Keep as boundary
 };
 
