@@ -13,6 +13,11 @@ Every track (Synth, Kit, or Audio) can be sent to one or more internal buses.
     *   *Example*: Send a Drum Kit to `BUS A` and `MASTER`. You will hear the drums normally, but their audio is also available on Bus A for other tracks to use.
     *   *Example*: Send a Synth to `BUS B` and turn **OFF** `MASTER`. The synth will be silent at the main outputs, acting as a "hidden" modulator for other tracks.
 
+### 1.2 Per-Bus Send Levels (`SNDS`)
+Once you have routed a track to one or more buses in the `OBUS` menu, a new **Sends** (`SNDS`) menu will appear inside the `MASTER` menu.
+*   This menu allows you to set independent volume levels (0-50) for the `MASTER` output and each active bus.
+*   *Workflow*: Send a track to `BUS A` to feed a vocoder, but lower its `BUS A` send level so it doesn't overdrive the modulator envelope.
+
 ---
 
 ## 2. Bus Oscillators: Monitoring and Processing
@@ -75,6 +80,13 @@ Spectral dispersion via 8 stages of tuned allpass filters.
 *   **MORPH**: Spread/detune between the 8 stages.
 *   **RESONANCE**: Global shimmer feedback.
 
+### 4.6 Multiband Compressor (`MULT`)
+An aggressive, 3-band upward/downward compressor inspired by the famous OTT effect.
+*   **FREQ**: Controls the **Time Scale** (envelope attack and release speeds). Lower values make the compressor react faster.
+*   **RESONANCE**: Controls the **Depth** (Wet/Dry mix). Max is 100% wet.
+*   **MORPH**: Controls the **Makeup Gain** (up to +6dB). Use this to recover high frequencies squashed by the aggressive compression.
+*   **Note Interaction**: The 3 bands (Low, Mid, High) use crossover points tuned to ~88Hz and ~2.5kHz. Each band independently applies downward compression to loud signals and upward expansion to quiet signals.
+
 ---
 
 ## 5. Audio-Rate Modulation
@@ -84,3 +96,34 @@ You can use a bus to drive "growl" textures in the modulation matrix.
 2.  In the **Patch Matrix**, select a **Bus** as the Source and **LPF Frequency** as the Destination.
 3.  Set a high positive amount.
 4.  **Result**: The audio content of the bus will now modulate the filter cutoff at audio rate, creating complex sidebands and vocal-like growls.
+
+---
+
+## 6. Processor Keyboard View (`PROC`)
+
+When a track is using a Color Bass processor (like OTT, Vocoder, Prism, etc.), you can transform the 16x8 pad matrix into a tactile visualizer and control surface.
+
+### 6.1 How to Access
+1.  Navigate into the `PROCESSOR` menu of a track that has an active Color Bass effect.
+2.  Press the `[KEYBOARD]` button.
+3.  Alternatively, while in any keyboard view, hold `[KEYBOARD]` and turn `[SELECT]` until `PROC` (Processor) is displayed. Note: This layout is only available if the active track is using a supported processor.
+
+### 6.2 Visualizations and Controls
+
+The pad matrix will light up with a dynamic, high-framerate (~33fps) visualization specific to the active processor. Sliding your finger across the X and Y axes of the pads will directly modify the underlying parameters, allowing for expressive, fader-like control.
+
+*   **Multiband Compressor (`MULT`)**:
+    *   **Visuals**: The grid is split into three 5-column strips (Low, Mid, High). A green bar acts as an RMS envelope follower for each band. Red and Blue dots sit on rows 5 and 4, representing the Downward and Upward compression thresholds.
+    *   **Control**: Sliding on the **Y-Axis** adjusts the Depth (Resonance) on the left side of a band, and the Makeup Gain (Morph) on the right side of a band.
+*   **Vocoder (`VOCODER`)**:
+    *   **Visuals**: A 16-column real-time spectral analyzer! The 8 vocoder bands are spread across the grid (2 columns per band), drawn as cyan vertical bars that dance to the audio envelope.
+    *   **Control**: Sliding on the **Y-Axis** controls the Release Time (Morph), allowing you to "draw" the envelope response speed dynamically.
+*   **Harmonic Prism (`PRSM`)**:
+    *   **Visuals**: The 8 dispersion stages are mapped to 2 columns each, drawn as a beautiful, reactive rainbow gradient.
+    *   **Control**: **Y-Axis** controls the Spread/Detune (Morph). **X-Axis** controls global Feedback (Resonance).
+*   **Tuned Comb & Resonator (`TCOM` / `RESN`)**:
+    *   **Visuals**: We reach directly into the 512-sample comb delay line buffer, downsample it to 16 chunks, and draw the absolute peaks as a real-time yellow waveform across the grid.
+    *   **Control**: **Y-Axis** controls Damping (Morph). **X-Axis** controls Feedback (Resonance).
+*   **Frequency Shifter (`FRQS`)**:
+    *   **Visuals**: Displays the internal phase accumulator of the quadrature oscillator as a sweeping magenta dot with a dimmer trail, letting you "see" the frequency shift speed.
+    *   **Control**: **X-Axis** controls the Shift Amount (Frequency). **Y-Axis** controls the Ringmod Mix (Morph).

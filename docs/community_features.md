@@ -1179,6 +1179,13 @@ to each individual note onset. ([#1978])
 - This keyboard highlights incoming MIDI notes.
 - You can set this keyboard by default in `MENU -> DEFAULTS -> UI -> KEYBOARD -> LAYOUT -> PIAN`
 
+#### 4.4.1.9 - Display Processor Keyboard Layout
+
+- Provides a dynamic, full-screen tactile visualizer for 'Color Bass' processors (OTT, Vocoder, Prism, Tuned Comb, Resonator, and Frequency Shifter).
+- **Context-Aware**: This layout is only available when the active track (Synth or Audio) is using one of the supported processor effects (e.g., its `PROCESSOR` menu is set to `MULTIBAND COMP`, `VOCODER`, `PRISM`, etc.).
+- **How to Access**: While on a supported track, press and hold `KEYBOARD` + turn `SELECT` to cycle through layouts to find the `PROCESSOR` (`PROC`) keyboard layout.
+- **Visuals & Tactile Control**: The pad matrix transforms to display high-framerate (~33fps) real-time spectral analyzers, envelope followers, or waveform visualizers specific to the chosen processor. Sliding your finger across the X and Y axes acts as tactile faders, directly controlling macro parameters like thresholds, morph, and resonance.
+
 #### 4.4.2 - Scales
 
 - ([#991]) Added new scales for instrument clips.
