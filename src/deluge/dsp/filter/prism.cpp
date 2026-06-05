@@ -76,6 +76,12 @@ q31_t PrismFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode
 	q31_t output = multiply_32x32_rshift32_rounded(state.g, input) + delayed;
 	state.buffer[state.idx] = input - multiply_32x32_rshift32_rounded(state.g, delayed);
 
+	// Fast RMS-ish envelope for visualization
+	float outFloat = (float)output / ONE_Q31f;
+	float targetEnv = std::abs(outFloat);
+	// Roughly 20ms attack/release at 44.1kHz
+	state.env = 0.999f * state.env + 0.001f * targetEnv;
+
 	if (++state.idx >= kMaxDelay)
 		state.idx = 0;
 	return output;

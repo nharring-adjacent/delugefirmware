@@ -49,6 +49,12 @@ public:
 		}
 	}
 
+	q31_t getBandEnv(int bandIdx) const {
+		if (bandIdx >= 0 && bandIdx < kNumBands)
+			return bands[bandIdx].envelope;
+		return 0;
+	}
+
 private:
 	struct Band {
 		SVFilter carrierL;

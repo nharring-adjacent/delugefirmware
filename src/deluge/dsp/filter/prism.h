@@ -49,12 +49,19 @@ public:
 		lastOutR = 0;
 	}
 
+	float getStageEnv(int stageIdx) const {
+		if (stageIdx >= 0 && stageIdx < kNumStages)
+			return l[stageIdx].env;
+		return 0.0f;
+	}
+
 private:
 	struct StageState {
 		q31_t buffer[kMaxDelay];
 		int32_t idx;
 		uint32_t delaySamplesFixed; // Q15.16
 		q31_t g;                    // Allpass coefficient
+		float env;                  // Envelope follower for visualization
 	};
 
 	StageState l[kNumStages];

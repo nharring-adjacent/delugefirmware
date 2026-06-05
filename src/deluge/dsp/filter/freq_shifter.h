@@ -44,6 +44,9 @@ public:
 		oscPhase = 0;
 	}
 
+	uint32_t getOscPhase() const { return oscPhase; }
+	q31_t getMorphMix() const { return morphMix; }
+
 private:
 	struct Allpass {
 		q31_t z1;

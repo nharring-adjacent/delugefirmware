@@ -55,6 +55,25 @@ public:
 		idxR = 0;
 	}
 
+	// For visualization: returns the absolute maximum amplitude in a specific chunk of the delay line.
+	// kMaxDelay (512) divided by 16 chunks = 32 samples per chunk.
+	float getBufferChunkMax(int chunkIdx) const {
+		if (chunkIdx < 0 || chunkIdx >= 16)
+			return 0.0f;
+
+		int startIdx = chunkIdx * 32;
+		int endIdx = startIdx + 32;
+		q31_t maxVal = 0;
+		for (int i = startIdx; i < endIdx; ++i) {
+			q31_t vL = std::abs(bufferL[i]);
+			q31_t vR = std::abs(bufferR[i]);
+			q31_t v = vL > vR ? vL : vR;
+			if (v > maxVal)
+				maxVal = v;
+		}
+		return (float)maxVal / ONE_Q31f;
+	}
+
 private:
 	[[gnu::always_inline]] inline q31_t doComb(q31_t input, q31_t* buffer, int32_t& idx, q31_t& filterstore,
 	                                           q31_t modulator = 0);
