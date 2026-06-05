@@ -91,7 +91,7 @@ void SoundInstrument::cutAllSound() {
 
 void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                                    int32_t reverbAmountAdjust, int32_t sideChainHitPending,
-                                   bool shouldLimitDelayFeedback, bool isClipActive) {
+                                   bool shouldLimitDelayFeedback, bool isClipActive, q31_t targetVolume) {
 	// this should only happen in the rare case that this is called while replacing an instrument but after the clips
 	// have been cleared
 	if (!activeClip) [[unlikely]] {
@@ -107,7 +107,7 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 	}
 	else {
 		Sound::render(modelStackWithThreeMainThings, targetBuffer, reverbBuffer, sideChainHitPending,
-		              reverbAmountAdjust, shouldLimitDelayFeedback, kMaxSampleValue, recorder);
+		              reverbAmountAdjust, shouldLimitDelayFeedback, kMaxSampleValue, recorder, targetVolume);
 	}
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {

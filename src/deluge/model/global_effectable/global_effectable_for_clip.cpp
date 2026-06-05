@@ -46,12 +46,10 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 }
 
 // Beware - unlike usual, modelStack might have a NULL timelineCounter.
-[[gnu::hot]] void GlobalEffectableForClip::renderOutput(ModelStackWithTimelineCounter* modelStack,
-                                                        ParamManager* paramManagerForClip,
-                                                        std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
-                                                        int32_t reverbAmountAdjust, int32_t sideChainHitPending,
-                                                        bool shouldLimitDelayFeedback, bool isClipActive,
-                                                        OutputType outputType, SampleRecorder* recorder) {
+[[gnu::hot]] void GlobalEffectableForClip::renderOutput(
+    ModelStackWithTimelineCounter* modelStack, ParamManager* paramManagerForClip, std::span<StereoSample> targetBuffer,
+    int32_t* reverbBuffer, int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
+    bool isClipActive, OutputType outputType, SampleRecorder* recorder, q31_t targetVolume) {
 	UnpatchedParamSet* unpatchedParams = paramManagerForClip->getUnpatchedParamSet();
 
 	// Process FX and stuff. For kits, stutter happens before reverb send
@@ -59,6 +57,9 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 	// maximum multiplication would be 4)
 	int32_t a = cableToLinearParamShortcut(unpatchedParams->getValue(params::UNPATCHED_VOLUME));
 	int32_t volumeAdjustment = getFinalParameterValueVolume(134217728, a) >> 1;
+
+	// Apply targetVolume (destination-specific send level)
+	volumeAdjustment = q31_mult(volumeAdjustment, targetVolume);
 
 	int32_t volumePostFX = volumeAdjustment;
 
@@ -68,7 +69,8 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 	volumePostFX += (outputType == OutputType::AUDIO) ? multiply_32x32_rshift32_rounded(volumeAdjustment, 471633397)
 	                                                  : (volumeAdjustment >> 2);
 
-	int32_t reverbAmountAdjustForDrums = multiply_32x32_rshift32_rounded(reverbAmountAdjust, volumeAdjustment) << 5;
+	int32_t reverbAmountAdjustForDrums =
+	    multiply_32x32_rshift32_rounded(q31_mult(reverbAmountAdjust, targetVolume), volumeAdjustment) << 5;
 
 	int32_t pitchAdjust =
 	    getFinalParameterValueExp(kMaxSampleValue, unpatchedParams->getValue(params::UNPATCHED_PITCH_ADJUST) >> 3);

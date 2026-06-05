@@ -103,6 +103,7 @@ public:
 		BUS_D = 1 << 4,
 	};
 	uint8_t destinations{MASTER};
+	std::array<q31_t, 5> sendLevels{ONE_Q31, ONE_Q31, ONE_Q31, ONE_Q31, ONE_Q31}; // Master, A, B, C, D
 
 	bool mutedInArrangementMode;
 	bool mutedInArrangementModeBeforeStemExport; // Used by stem export to restore previous state
@@ -125,7 +126,7 @@ public:
 	// Only gets called if there's an activeClip
 	virtual void renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
 	                          int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-	                          bool isClipActive) = 0;
+	                          bool isClipActive, q31_t targetVolume = ONE_Q31) = 0;
 
 	virtual void setupWithoutActiveClip(ModelStack* modelStack);
 	virtual bool setActiveClip(

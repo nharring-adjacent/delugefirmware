@@ -53,8 +53,8 @@ private:
 	struct StageState {
 		q31_t buffer[kMaxDelay];
 		int32_t idx;
-		float delaySamples;
-		q31_t g; // Allpass coefficient
+		uint32_t delaySamplesFixed; // Q15.16
+		q31_t g;                    // Allpass coefficient
 	};
 
 	StageState l[kNumStages];

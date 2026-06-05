@@ -196,6 +196,16 @@ void RuntimeFeatureSettings::init() {
 	                  STRING_FOR_COMMUNITY_FEATURE_TRIM_FROM_START_OF_AUDIO_CLIP, "trimFromStartOfAudioClip",
 	                  RuntimeFeatureStateToggle::On);
 
+	// Limit Kit Bus Routing
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::LimitKitBusRouting],
+	                  STRING_FOR_COMMUNITY_FEATURE_LIMIT_KIT_BUS_ROUTING, "limitKitBusRouting",
+	                  RuntimeFeatureStateToggle::Off);
+
+	// Limit Sample Bus Routing
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::LimitSampleBusRouting],
+	                  STRING_FOR_COMMUNITY_FEATURE_LIMIT_SAMPLE_BUS_ROUTING, "limitSampleBusRouting",
+	                  RuntimeFeatureStateToggle::Off);
+
 	// Show Battery Level
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::ShowBatteryLevel],
 	                  STRING_FOR_COMMUNITY_FEATURE_SHOW_BATTERY_LEVEL, "showBatteryLevel",

@@ -46,8 +46,9 @@ q31_t PrismFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode
 		stageDelay += notePeriod * 0.01f * (float)i;
 
 		stageDelay = std::clamp(stageDelay, 1.0f, (float)kMaxDelay - 1.0f);
-		l[i].delaySamples = stageDelay;
-		r[i].delaySamples = stageDelay;
+		uint32_t delayFixed = (uint32_t)(stageDelay * 65536.0f);
+		l[i].delaySamplesFixed = delayFixed;
+		r[i].delaySamplesFixed = delayFixed;
 
 		// Allpass coefficient (determines phase smear intensity)
 		l[i].g = (q31_t)(0.7f * ONE_Q31);
@@ -58,15 +59,18 @@ q31_t PrismFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode
 }
 
 [[gnu::always_inline]] inline q31_t PrismFilter::doStage(q31_t input, StageState& state) {
-	// Interpolated read
-	float readIdx = (float)state.idx - state.delaySamples;
-	if (readIdx < 0.0f)
-		readIdx += (float)kMaxDelay;
-	int32_t i1 = (int32_t)readIdx;
+	// Interpolated read (fixed-point Q15.16)
+	uint32_t readIdxFixed = ((uint32_t)state.idx << 16) - state.delaySamplesFixed;
+	if ((int32_t)readIdxFixed < 0) {
+		readIdxFixed += ((uint32_t)kMaxDelay << 16);
+	}
+	int32_t i1 = readIdxFixed >> 16;
 	int32_t i2 = (i1 + 1 >= kMaxDelay) ? 0 : i1 + 1;
-	float frac = readIdx - (float)i1;
+	uint32_t fracFixed = readIdxFixed & 0xFFFF;
 
-	q31_t delayed = state.buffer[i1] + (q31_t)(frac * (float)(state.buffer[i2] - state.buffer[i1]));
+	q31_t s1 = state.buffer[i1];
+	q31_t s2 = state.buffer[i2];
+	q31_t delayed = s1 + (q31_t)(((int64_t)(s2 - s1) * (int32_t)fracFixed) >> 16);
 
 	// Allpass: y[n] = g*x[n] + x[n-d] - g*y[n-d]
 	q31_t output = multiply_32x32_rshift32_rounded(state.g, input) + delayed;

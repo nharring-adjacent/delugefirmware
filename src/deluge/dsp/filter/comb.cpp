@@ -41,17 +41,19 @@ namespace deluge::dsp::filter {
 	}
 
 	// 2. Interpolated read from delay line.
-	float readIdx = (float)idx - delaySamples;
-	if (readIdx < 0.0f) {
-		readIdx += (float)kMaxDelay;
+	// delaySamplesFixed is Q15.16
+	uint32_t readIdxFixed = ((uint32_t)idx << 16) - delaySamplesFixed;
+	if ((int32_t)readIdxFixed < 0) {
+		readIdxFixed += ((uint32_t)kMaxDelay << 16);
 	}
-	int32_t i1 = (int32_t)readIdx;
+	int32_t i1 = readIdxFixed >> 16;
 	int32_t i2 = (i1 + 1 == kMaxDelay) ? 0 : i1 + 1;
-	float frac = readIdx - (float)i1;
+	uint32_t fracFixed = (readIdxFixed & 0xFFFF); // Q16 fractional part
 
 	q31_t s1 = buffer[i1];
 	q31_t s2 = buffer[i2];
-	q31_t tapped = s1 + (q31_t)(frac * (float)(s2 - s1));
+	// Interpolate using fixed-point: s1 + (s2 - s1) * fracFixed / 65536
+	q31_t tapped = s1 + (q31_t)(((int64_t)(s2 - s1) * (int32_t)fracFixed) >> 16);
 
 	// 3. Damping (1-pole LP) on the tapped signal.
 	filterstore = (multiply_32x32_rshift32_rounded(tapped, damp2) //<
@@ -129,14 +131,16 @@ q31_t CombFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode mode, q
 	constexpr float kMaxHz = 20000.f;
 	constexpr float kRatio = kMaxHz / kMinHz;
 	float freqHz = kMinHz * std::pow(kRatio, fNorm);
-	delaySamples = (float)kSampleRate / freqHz;
+	float delaySamplesFloat = (float)kSampleRate / freqHz;
 
-	if (delaySamples > (float)kMaxDelay - 1.0f) {
-		delaySamples = (float)kMaxDelay - 1.0f;
+	if (delaySamplesFloat > (float)kMaxDelay - 1.0f) {
+		delaySamplesFloat = (float)kMaxDelay - 1.0f;
 	}
-	else if (delaySamples < 2.0f) {
-		delaySamples = 2.0f;
+	else if (delaySamplesFloat < 2.0f) {
+		delaySamplesFloat = 2.0f;
 	}
+
+	delaySamplesFixed = (uint32_t)(delaySamplesFloat * 65536.0f);
 
 	// Resonance knob → feedback.
 	// For RESONATOR mode, we force high resonance for Karplus-Strong style ringing.

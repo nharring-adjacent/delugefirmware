@@ -2458,6 +2458,9 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	AudioEngine::logAction("Start output render");
+	uint8_t dirtyDests = 0;
+	uint32_t currentSlot = AudioEngine::audioBlockSequence & 3;
+
 	for (Output* output = firstOutput; output; output = output->next) {
 		if (!output->inValidState) {
 			continue;
@@ -2467,35 +2470,81 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
 		ENTER_CRITICAL_SECTION();
 		if (output->shouldRenderInSong()) {
-			std::span<StereoSample> trackScratch{AudioEngine::trackRenderMemory.data(), outputBuffer.size()};
-			memset(trackScratch.data(), 0, trackScratch.size_bytes());
+			uint8_t dests = output->destinations;
+			std::span<StereoSample> targetBuffer;
+			bool usedScratch = false;
+			q31_t targetVolume = ONE_Q31;
 
-			output->renderOutput(modelStack, trackScratch, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
-			                     !isClipActiveNow, isClipActiveNow);
-
-			// Add to Master if requested
-			if (output->destinations & Output::MASTER) {
-				std::ranges::transform(outputBuffer, trackScratch, outputBuffer.begin(), std::plus{});
+			// Optimization: If there's at least one clean destination, render directly into it.
+			// This avoids the scratch buffer and one summing pass.
+			uint8_t cleanDests = dests & ~dirtyDests;
+			if (cleanDests != 0) {
+				// Pick the first clean destination (Master > Bus A > B > C > D)
+				if (cleanDests & Output::MASTER) {
+					targetBuffer = outputBuffer;
+					targetVolume = output->sendLevels[0];
+				}
+				else if (cleanDests & Output::BUS_A) {
+					targetBuffer = AudioEngine::internalBusses[0].slots[currentSlot];
+					targetVolume = output->sendLevels[1];
+				}
+				else if (cleanDests & Output::BUS_B) {
+					targetBuffer = AudioEngine::internalBusses[1].slots[currentSlot];
+					targetVolume = output->sendLevels[2];
+				}
+				else if (cleanDests & Output::BUS_C) {
+					targetBuffer = AudioEngine::internalBusses[2].slots[currentSlot];
+					targetVolume = output->sendLevels[3];
+				}
+				else {
+					targetBuffer = AudioEngine::internalBusses[3].slots[currentSlot];
+					targetVolume = output->sendLevels[4];
+				}
+			}
+			else {
+				targetBuffer = {AudioEngine::trackRenderMemory.data(), outputBuffer.size()};
+				memset(targetBuffer.data(), 0, targetBuffer.size_bytes());
+				usedScratch = true;
 			}
 
-			// Add to Buses
-			uint32_t currentSlot = AudioEngine::audioBlockSequence & 3;
-			if (output->destinations & Output::BUS_A) {
-				auto& busBuf = AudioEngine::internalBusses[0].slots[currentSlot];
-				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
+			output->renderOutput(modelStack, targetBuffer, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
+			                     !isClipActiveNow, isClipActiveNow, targetVolume);
+
+			// Fan-out summing: Add the rendered audio to all other destinations in ONE pass.
+			// If usedScratch is true, we sum to all requested dests with their levels.
+			// If usedScratch is false, we sum to all dests EXCEPT the one we already rendered to.
+			uint8_t destsToSum = usedScratch ? dests : (dests & ~(cleanDests & -cleanDests));
+
+			if (destsToSum != 0) {
+				StereoSample* __restrict__ master = outputBuffer.data();
+				StereoSample* __restrict__ busA = AudioEngine::internalBusses[0].slots[currentSlot].data();
+				StereoSample* __restrict__ busB = AudioEngine::internalBusses[1].slots[currentSlot].data();
+				StereoSample* __restrict__ busC = AudioEngine::internalBusses[2].slots[currentSlot].data();
+				StereoSample* __restrict__ busD = AudioEngine::internalBusses[3].slots[currentSlot].data();
+				StereoSample* __restrict__ src = targetBuffer.data();
+				size_t numSamples = outputBuffer.size();
+
+				q31_t gM = output->sendLevels[0];
+				q31_t gA = output->sendLevels[1];
+				q31_t gB = output->sendLevels[2];
+				q31_t gC = output->sendLevels[3];
+				q31_t gD = output->sendLevels[4];
+
+				for (size_t i = 0; i < numSamples; ++i) {
+					StereoSample s = src[i];
+					if (destsToSum & Output::MASTER)
+						master[i].addStereo(s.l, s.r, gM, gM);
+					if (destsToSum & Output::BUS_A)
+						busA[i].addStereo(s.l, s.r, gA, gA);
+					if (destsToSum & Output::BUS_B)
+						busB[i].addStereo(s.l, s.r, gB, gB);
+					if (destsToSum & Output::BUS_C)
+						busC[i].addStereo(s.l, s.r, gC, gC);
+					if (destsToSum & Output::BUS_D)
+						busD[i].addStereo(s.l, s.r, gD, gD);
+				}
 			}
-			if (output->destinations & Output::BUS_B) {
-				auto& busBuf = AudioEngine::internalBusses[1].slots[currentSlot];
-				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
-			}
-			if (output->destinations & Output::BUS_C) {
-				auto& busBuf = AudioEngine::internalBusses[2].slots[currentSlot];
-				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
-			}
-			if (output->destinations & Output::BUS_D) {
-				auto& busBuf = AudioEngine::internalBusses[3].slots[currentSlot];
-				std::ranges::transform(busBuf, trackScratch, busBuf.begin(), std::plus{});
-			}
+			dirtyDests |= dests;
 		}
 		EXIT_CRITICAL_SECTION();
 #if DO_AUDIO_LOG

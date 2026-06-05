@@ -1,71 +1,86 @@
 # Internal Audio Busses & Color Bass Toolkit
 
-## 1. Internal Audio Busses
+## 1. Internal Audio Busses: The Routing Workflow
 
-The Internal Audio Bus system transforms the Deluge into a semi-modular sound design environment. It allows audio to be routed between tracks in real-time with a deterministic 1-block delay (~2.9ms), enabling complex parallel processing and stable feedback loops.
+The Internal Audio Bus system transforms the Deluge into a semi-modular environment. It allows audio to be routed between tracks in real-time with a deterministic 1-block delay (~2.9ms).
 
-### 1.1 Routing Logic
-*   **Destinations**: Every track (Synth, Kit, or Audio) can now be routed to any combination of the **Master** mix and four internal buses (**Bus A, B, C, D**).
-*   **Multi-Fan-out**: A single track can be sent to both the Master and one or more buses simultaneously. This is ideal for parallel processing or using a bus as a sidechain trigger while still hearing the dry signal.
-*   **Feedback Safety**: The architecture uses a sequence-indexed ring buffer. A track can read from a bus and write back to the same bus; the result is a perfectly stable feedback loop with a fixed 1-block delay.
-
-### 1.2 Accessing Bus Routing
-1.  Enter the **Master** menu for any track (`SHIFT + SELECT` -> `MASTER`).
-2.  Navigate to the **Output Bus** (`OBUS`) parameter.
-3.  Select between `MASTER`, `BUS A`, `BUS B`, `BUS C`, or `BUS D`.
-
----
-
-## 2. Bus Oscillators
-
-Internal buses can be used as oscillator sources for any Synth track.
-
-### 2.1 Usage
-1.  On a Synth track, navigate to the **Oscillator Type** menu.
-2.  Select `busA`, `busB`, `busC`, or `busD`.
-3.  The Synth track will now monitor the real-time audio on that bus.
-4.  **Note-Tracking**: Bus oscillators operate at unity pitch but are processed through the track's entire voice chain (Filters, Envelopes, VCA, Pan). This allows a track to act as a polyphonic processor for another track's audio.
+### 1.1 Setting Up a Send
+Every track (Synth, Kit, or Audio) can be sent to one or more internal buses.
+1.  Enter the track-level **Master** menu (`SHIFT` + `SELECT` -> `MASTER`).
+2.  Navigate to **Output Bus** (`OBUS`) and click.
+3.  You will see a list of toggles: `MASTER`, `BUS A`, `BUS B`, `BUS C`, `BUS D`.
+4.  **Multi-Fan-out**: Turn **ON** any combination of these.
+    *   *Example*: Send a Drum Kit to `BUS A` and `MASTER`. You will hear the drums normally, but their audio is also available on Bus A for other tracks to use.
+    *   *Example*: Send a Synth to `BUS B` and turn **OFF** `MASTER`. The synth will be silent at the main outputs, acting as a "hidden" modulator for other tracks.
 
 ---
 
-## 3. Color Bass & Spectral DSP Toolkit
+## 2. Bus Oscillators: Monitoring and Processing
 
-A suite of high-end spectral and physical modeling tools designed to leverage the internal bus system.
+Any Synth track can use an internal bus as its oscillator source.
 
-### 3.1 Accessing the Processors
-When a Synth track has an oscillator set to a **Bus**, a new **Processor** (`PROC`) menu item automatically appears in both the **Sound** root menu and the **Oscillator** horizontal menu group.
+### 2.1 Basic Workflow
+1.  On a Synth track, go to **OSC1** (or OSC2) > **Type**.
+2.  Scroll to `busA`, `busB`, `busC`, or `busD`.
+3.  **Opening the VCA**: To hear the bus audio, you **must play or sequence notes** on this track. These notes open the track's VCA and envelopes, allowing the bus audio to flow through the track's signal chain.
+4.  **Polyphonic Splitting**: Because the Deluge treats this as a standard oscillator, playing a chord will create multiple "voices" of the bus audio, each with its own independent filter and envelope.
 
-1.  Set **OSC1** to `busA`.
-2.  Navigate to the **Processor** (`PROC`) menu (right next to the oscillators).
-3.  Select your desired effect (Vocoder, Resonator, etc.).
-4.  **Note**: Selecting a Processor utilizes the track's **LPF slot**. Choosing "---" (None) returns the slot to a standard transistor filter.
+---
 
-### 3.2 Sidechained Vocoder (`VOCODER`)
-An 8-band real-time analysis/synthesis engine.
-*   **Modulator**: Automatically uses the internal bus selected as an oscillator.
-*   **Spectral Warp (`WARP`)**: The `MORPH` knob is repurposed as `WARP`.
-    *   **At 50%**: Standard vocoding.
-    *   **> 50% (Explode)**: Slices a narrow frequency region from the modulator and "explodes" it across the full carrier spectrum.
-*   **Threshold (`THRES`)**: The `THRESHOLD` parameter (Osc Pulse Width) controls the envelope release time ($5\text{ms}$ to $500\text{ms}$).
+## 3. The Processor Menu (`PROC`)
 
-### 3.2 Tuned Comb Filter & Resonator
-*   **Tuned Comb (`TCOM`)**: Automatically tunes its delay line to the track's notes. `FREQ` provides precision fine-tuning ($+/- 1$ octave).
-*   **Resonator (`RESN`)**: A high-feedback variant optimized for physical modeling.
-*   **Exciter Gating**: When monitoring a bus, use the `THRESHOLD` parameter to gate the resonator. It will only "pluck" or "strike" when the bus audio exceeds the energy threshold—perfect for triggering melodic tails from drum loops.
+To make specialized DSP tools easier to find, a dynamic **Processor** menu appears automatically.
 
-### 3.3 Frequency Shifter (`FRQS`)
-A Bode frequency shifter for metallic, clanky, and robotic textures.
-*   **Shift (`FREQ`)**: $0\text{Hz}$ to $5\text{kHz}$ shift.
-*   **Feedback (`RESONANCE`)**: Introduces an internal feedback loop for spiraling spectral delays.
-*   **Sideband Mix (`MORPH`)**: Blend between Up-shifting, Down-shifting, and Ring Modulation (Dual-sideband).
+### 3.1 How to Access
+*   **Where it is**: The `PROC` menu appears in the **Oscillator** horizontal menu group and the **Sound** root menu.
+*   **When it shows**: It only appears if an Oscillator is set to a **Bus**, or if a processor is already active.
+*   **What it does**: Selecting a processor automatically configures the track's **LPF slot**. Choosing `---` (None) returns the slot to a standard transistor filter.
 
-### 3.4 Harmonic Prism (`PRSM`)
-A spectral dispersion filter using 8 stages of tuned allpass filters.
-*   **Dispersion (`FREQ`)**: Sets the base phase-smear amount.
-*   **Spread (`MORPH`)**: Detunes the stages relative to each other.
-*   **Shimmer (`RESONANCE`)**: Adds global feedback for long, crystalline melodic tails.
+---
 
-### 3.5 Audio-Rate Bus Modulation
-Internal buses can be used as **Modulation Sources** in the Patch Matrix.
-*   **Audio-Rate Growls**: Patch a Bus to the **LPF Frequency** with a high positive amount. This allows the track's audio content to modulate the filter cutoff at audio rate, creating the signature growling textures of modern bass music.
-*   **Technical**: Per-sample modulation is supported for the **Ladder Filter** cutoff; other destinations utilize high-speed Peak energy tracking.
+## 4. DSP Toolkit & Note Interaction
+
+Many of these tools are "tuned," meaning the notes you play in the clip directly control the DSP's frequency or timing.
+
+### 4.1 Sidechained Vocoder (`VOCODER`)
+An 8-band analysis/synthesis engine.
+*   **Interaction**: Automatically monitors the bus selected as an oscillator.
+*   **Warp (`MORPH` knob)**: Controls the spectral mapping. 
+    *   **50%**: Natural vocoding.
+    *   **Max (Explode)**: Maps a narrow slice of source audio (centered at `FREQ`) across the entire output spectrum.
+*   **Threshold (`THRESHOLD` parameter)**: Controls the envelope release time ($5\text{ms}$ to $500\text{ms}$).
+
+### 4.2 Tuned Comb Filter (`TCOM`)
+A precision-tuned feedback delay.
+*   **Note Interaction**: The delay line length is **calculated per-note**. Playing a higher note in the clip creates a shorter delay, perfectly tuning the "comb" to that note.
+*   **FREQ**: Provides precision fine-tuning / harmonic offset ($+/- 1$ octave).
+*   **RESONANCE**: Controls the "ring" duration.
+
+### 4.3 Resonator (`RESN`)
+A high-feedback variant of the Tuned Comb optimized for physical modeling.
+*   **Note Interaction**: Each polyphonic note acts as a tuned resonator for the incoming bus audio.
+*   **Exciter Gating**: Use the **`THRESHOLD`** parameter (in the OSC menu). When monitoring a bus, the resonator only receives audio when the bus energy exceeds this threshold. 
+    *   *Workflow*: Send a drum loop to Bus A. On a Synth track with `OSC1=busA` and `Mode=RESN`, sequence a melodic line and turn up `THRESHOLD`. The resonator will now "pluck" only on the drum transients, creating melodic percussion.
+
+### 4.4 Frequency Shifter (`FRQS`)
+Moves all frequencies by a constant Hz amount, creating inharmonic, metallic timbres.
+*   **FREQ**: Shift amount ($0\text{Hz}$ to $5\text{kHz}$).
+*   **MORPH**: Mix between **Up-shifting** (Max), **Ringmod** (Min), and **Down-shifting** (Center).
+*   **RESONANCE**: Internal feedback for "spiraling" spectral delays.
+
+### 4.5 Harmonic Prism (`PRSM`)
+Spectral dispersion via 8 stages of tuned allpass filters.
+*   **Note Interaction**: The dispersion stages are tied to the note period, ensuring the crystalline "tails" are always in harmony with your sequence.
+*   **FREQ**: Base phase-smear amount.
+*   **MORPH**: Spread/detune between the 8 stages.
+*   **RESONANCE**: Global shimmer feedback.
+
+---
+
+## 5. Audio-Rate Modulation
+
+You can use a bus to drive "growl" textures in the modulation matrix.
+1.  Select a track with a **Ladder Filter** (12dB, 24dB, or Drive).
+2.  In the **Patch Matrix**, select a **Bus** as the Source and **LPF Frequency** as the Destination.
+3.  Set a high positive amount.
+4.  **Result**: The audio content of the bus will now modulate the filter cutoff at audio rate, creating complex sidebands and vocal-like growls.

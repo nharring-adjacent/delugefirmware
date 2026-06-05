@@ -66,10 +66,10 @@ private:
 	int32_t idxL;
 	int32_t idxR;
 
-	float delaySamples; // active delay length, in samples, shared L/R
-	q31_t feedback;     // Q31
-	q31_t damp1;        // Q31
-	q31_t damp2;        // Q31, = ONE_Q31 - damp1
+	uint32_t delaySamplesFixed; // active delay length, in samples, shared L/R, Q15.16
+	q31_t feedback;             // Q31
+	q31_t damp1;                // Q31
+	q31_t damp2;                // Q31, = ONE_Q31 - damp1
 	int32_t modulatorBusIndex_ = -1;
 	uint32_t release_ = 0;
 	int32_t audioModBusIndex_ = -1;

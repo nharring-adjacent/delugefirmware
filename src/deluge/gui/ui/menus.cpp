@@ -680,6 +680,12 @@ OutputRoutingToggle routingBusB{STRING_FOR_PATCH_SOURCE_BUS_B, Output::BUS_B};
 OutputRoutingToggle routingBusC{STRING_FOR_PATCH_SOURCE_BUS_C, Output::BUS_C};
 OutputRoutingToggle routingBusD{STRING_FOR_PATCH_SOURCE_BUS_D, Output::BUS_D};
 
+OutputSendLevel sendMaster{STRING_FOR_MASTER, 0, Output::MASTER};
+OutputSendLevel sendBusA{STRING_FOR_PATCH_SOURCE_BUS_A, 1, Output::BUS_A};
+OutputSendLevel sendBusB{STRING_FOR_PATCH_SOURCE_BUS_B, 2, Output::BUS_B};
+OutputSendLevel sendBusC{STRING_FOR_PATCH_SOURCE_BUS_C, 3, Output::BUS_C};
+OutputSendLevel sendBusD{STRING_FOR_PATCH_SOURCE_BUS_D, 4, Output::BUS_D};
+
 HorizontalMenu outputDestinationMenu{
     STRING_FOR_OUTPUT_BUS,
     {
@@ -688,6 +694,17 @@ HorizontalMenu outputDestinationMenu{
         &routingBusB,
         &routingBusC,
         &routingBusD,
+    },
+};
+
+HorizontalMenu sendLevelsMenu{
+    STRING_FOR_SENDS,
+    {
+        &sendMaster,
+        &sendBusA,
+        &sendBusB,
+        &sendBusC,
+        &sendBusD,
     },
 };
 
@@ -706,6 +723,7 @@ HorizontalMenu kitClipMasterMenu{
         &globalPanMenu,
         &globalPitchMenu,
         &outputDestinationMenu,
+        &sendLevelsMenu,
     },
 };
 
@@ -1392,11 +1410,12 @@ PatchCables patchCablesMenu{STRING_FOR_MOD_MATRIX};
 
 HorizontalMenu soundMasterMenu{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &masterTransposeMenu, &vibratoMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &sendLevelsMenu, &masterTransposeMenu,
+     &vibratoMenu},
 };
 HorizontalMenu soundMasterMenuWithoutVibrato{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &masterTransposeMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &sendLevelsMenu, &masterTransposeMenu},
 };
 
 HorizontalMenuGroup sourceMenuGroup{

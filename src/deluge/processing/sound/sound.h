@@ -177,7 +177,7 @@ public:
 	void render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
 	            int32_t sideChainHitPending, int32_t reverbAmountAdjust = 134217728,
 	            bool shouldLimitDelayFeedback = false, int32_t pitchAdjust = kMaxSampleValue,
-	            SampleRecorder* recorder = nullptr);
+	            SampleRecorder* recorder = nullptr, q31_t targetVolume = ONE_Q31);
 
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) final; // Song may be NULL
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(ModelStackWithThreeMainThings* modelStack);

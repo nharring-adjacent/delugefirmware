@@ -59,7 +59,7 @@ protected:
 	virtual void renderOutput(ModelStackWithTimelineCounter* modelStack, ParamManager* paramManagerForClip,
 	                          std::span<StereoSample> targetBuffer, int32_t* reverbBuffer, int32_t reverbAmountAdjust,
 	                          int32_t sideChainHitPending, bool shouldLimitDelayFeedback, bool isClipActive,
-	                          OutputType outputType, SampleRecorder* recorder);
+	                          OutputType outputType, SampleRecorder* recorder, q31_t targetVolume = ONE_Q31);
 
 	virtual bool renderGlobalEffectableForClip(ModelStackWithTimelineCounter* modelStack,
 	                                           std::span<StereoSample> globalEffectableBuffer,

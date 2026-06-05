@@ -65,6 +65,8 @@ enum RuntimeFeatureSettingType : uint32_t {
 	AlternativeTapTempoBehaviour,
 	HorizontalMenus,
 	TrimFromStartOfAudioClip,
+	LimitKitBusRouting,
+	LimitSampleBusRouting,
 	ShowBatteryLevel,
 	MaxElement // Keep as boundary
 };

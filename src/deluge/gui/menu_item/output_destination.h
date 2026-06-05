@@ -16,9 +16,11 @@
  */
 #pragma once
 #include "definitions_cxx.hpp"
+#include "deluge/model/settings/runtime_feature_settings.h"
 #include "gui/menu_item/toggle.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "processing/sound/sound.h"
 
 namespace deluge::gui::menu_item {
 
@@ -49,7 +51,98 @@ public:
 		getCurrentInstrument()->beenEdited();
 	}
 
+	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) override {
+		// Master is always relevant
+		if (mask_ == Output::MASTER) {
+			return true;
+		}
+
+		Output* output = getCurrentOutput();
+
+		// Limit Kit Bus Routing
+		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LimitKitBusRouting)) {
+			if (output->type == OutputType::KIT) {
+				return false;
+			}
+		}
+
+		// Limit Sample Bus Routing
+		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LimitSampleBusRouting)) {
+			if (output->type == OutputType::AUDIO) {
+				return false;
+			}
+			if (modControllable->isSound()) {
+				Sound* sound = static_cast<Sound*>(modControllable);
+				for (int i = 0; i < kNumSources; i++) {
+					if (sound->sources[i].oscType == OscType::SAMPLE) {
+						return false;
+					}
+				}
+			}
+		}
+
+		return true;
+	}
+
 private:
+	Output::Destination mask_;
+};
+
+/**
+ * @brief A numeric control for a specific output send level (Master, Bus A, etc.)
+ */
+class OutputSendLevel final : public Integer {
+public:
+	OutputSendLevel(l10n::String name, int32_t destIdx, Output::Destination mask)
+	    : Integer(name), destIdx_(destIdx), mask_(mask) {}
+
+	void readCurrentValue() override {
+		q31_t level = getCurrentOutput()->sendLevels[destIdx_];
+		// Map q31_t (0 to ONE_Q31) to 0-50
+		this->setValue((int32_t)(((int64_t)level * 50) >> 31));
+	}
+
+	void writeCurrentValue() override {
+		// Map 0-50 to q31_t
+		q31_t level = (q31_t)(((int64_t)this->getValue() << 31) / 50);
+		getCurrentOutput()->sendLevels[destIdx_] = level;
+		getCurrentInstrument()->beenEdited();
+	}
+
+	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) override {
+		// Only show level control if the destination is actually selected
+		if (!(getCurrentOutput()->destinations & mask_)) {
+			return false;
+		}
+
+		// Also check global performance limits
+		if (mask_ != Output::MASTER) {
+			Output* output = getCurrentOutput();
+			if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LimitKitBusRouting)
+			    && output->type == OutputType::KIT) {
+				return false;
+			}
+			if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LimitSampleBusRouting)) {
+				if (output->type == OutputType::AUDIO)
+					return false;
+				if (modControllable->isSound()) {
+					Sound* sound = static_cast<Sound*>(modControllable);
+					for (int i = 0; i < kNumSources; i++) {
+						if (sound->sources[i].oscType == OscType::SAMPLE)
+							return false;
+					}
+				}
+			}
+		}
+
+		return true;
+	}
+
+protected:
+	int32_t getMaxValue() const override { return 50; }
+
+private:
+	int32_t destIdx_;
 	Output::Destination mask_;
 };
 

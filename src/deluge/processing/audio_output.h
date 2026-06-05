@@ -42,7 +42,7 @@ public:
 
 	void renderOutput(ModelStack* modelStack, std::span<StereoSample> buffer, int32_t* reverbBuffer,
 	                  int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-	                  bool isClipActive) override;
+	                  bool isClipActive, q31_t targetVolume = ONE_Q31) override;
 
 	bool renderGlobalEffectableForClip(ModelStackWithTimelineCounter* modelStack,
 	                                   std::span<StereoSample> globalEffectableBuffer, int32_t* bufferToTransferTo,
