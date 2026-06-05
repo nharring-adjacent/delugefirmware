@@ -23,6 +23,7 @@
 #include "dsp/filter/freq_shifter.h"
 #include "dsp/filter/hpladder.h"
 #include "dsp/filter/lpladder.h"
+#include "dsp/filter/ott.h"
 #include "dsp/filter/phaser.h"
 #include "dsp/filter/prism.h"
 #include "dsp/filter/svf.h"
@@ -44,6 +45,7 @@ union LowPass {
 	FreqShifterFilter freqShifter;
 	PrismFilter prism;
 	PhaserFilter phaser;
+	OTTFilter ott;
 	LowPass() {}
 };
 

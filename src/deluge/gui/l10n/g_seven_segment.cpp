@@ -537,6 +537,8 @@ PLACE_SDRAM_DATA Language seven_segment{
         {STRING_FOR_MASTER, "MSTR"},
         {STRING_FOR_OUTPUT_BUS, "OBUS"},
         {STRING_FOR_SENDS, "SNDS"},
+        {STRING_FOR_BUSES, "BUSE"},
+        {STRING_FOR_MULTIBAND_COMP, "MULT"},
         {STRING_FOR_FILTERS, "FLTR"},
         {STRING_FOR_PROCESSOR, "PROC"},
         {STRING_FOR_PROC_SHORT, "PROC"},

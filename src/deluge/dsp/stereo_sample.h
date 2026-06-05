@@ -48,8 +48,8 @@ struct StereoSample {
 
 	[[gnu::always_inline]] void addStereo(q31_t sampleValueL, q31_t sampleValueR, int32_t amplitudeL,
 	                                      int32_t amplitudeR) {
-		l += (multiply_32x32_rshift32(sampleValueL, amplitudeL) << 2);
-		r += (multiply_32x32_rshift32(sampleValueR, amplitudeR) << 2);
+		l += q31_mult(sampleValueL, amplitudeL);
+		r += q31_mult(sampleValueR, amplitudeR);
 	}
 
 	[[gnu::always_inline]] constexpr StereoSample operator+(const StereoSample& rhs) const {

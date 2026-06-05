@@ -34,6 +34,7 @@ enum class FilterMode {
 	FREQ_SHIFTER,          // LPF-slot only: Bode frequency shifter
 	PRISM,                 // LPF-slot only: harmonic prism (spectral dispersion)
 	PHASER,                // LPF-slot only: 4-stage allpass cascade (MORPH = feedback)
+	OTT,                   // LPF-slot only: multiband OTT compressor
 	SVF_BAND,              // first HPF mode
 	SVF_NOTCH,             // last LPF mode
 	HPLADDER,
@@ -87,8 +88,8 @@ enum FormantType { FORMANT_SINGLE };
 constexpr uint8_t kNumFormants = 1;
 enum CombType { COMB_SINGLE, TUNED, RESONATOR, VOCODER_TYPE };
 constexpr uint8_t kNumCombs = 4;
-enum PhaserType { PHASER_SINGLE, FREQ_SHIFTER_TYPE, PRISM_TYPE };
-constexpr uint8_t kNumPhasers = 3;
+enum PhaserType { PHASER_SINGLE, FREQ_SHIFTER_TYPE, PRISM_TYPE, OTT_TYPE };
+constexpr uint8_t kNumPhasers = 4;
 enum SVFType { BAND, NOTCH };
 constexpr uint8_t kNumSVF = 2;
 enum HPFType { HP12 };
@@ -155,13 +156,16 @@ public:
 		case FilterMode::PHASER:
 		case FilterMode::FREQ_SHIFTER:
 		case FilterMode::PRISM:
+		case FilterMode::OTT:
 			family = FilterFamily::PHASER;
 			if (mode == FilterMode::PHASER)
 				type = PhaserType::PHASER_SINGLE;
 			else if (mode == FilterMode::FREQ_SHIFTER)
 				type = PhaserType::FREQ_SHIFTER_TYPE;
-			else
+			else if (mode == FilterMode::PRISM)
 				type = PhaserType::PRISM_TYPE;
+			else
+				type = PhaserType::OTT_TYPE;
 			break;
 		}
 	}

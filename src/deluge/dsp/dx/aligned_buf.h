@@ -20,9 +20,10 @@
 
 #pragma once
 
+#include <cstdint>
 #include <stddef.h>
 
-template <typename T, size_t size, size_t alignment = 16>
+template <class T, size_t size, size_t alignment = 8>
 class AlignedBuf {
 public:
 	T* get() { return (T*)((((intptr_t)storage_) + alignment - 1) & -alignment); }

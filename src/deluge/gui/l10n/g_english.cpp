@@ -996,6 +996,8 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_MASTER, "Master"},
         {STRING_FOR_OUTPUT_BUS, "Output Bus"},
         {STRING_FOR_SENDS, "Sends"},
+        {STRING_FOR_BUSES, "Buses"},
+        {STRING_FOR_MULTIBAND_COMP, "Multiband Compressor"},
         {STRING_FOR_FILTERS, "Filters"},
         {STRING_FOR_PROCESSOR, "Processor"},
         {STRING_FOR_PROC_SHORT, "Proc"},

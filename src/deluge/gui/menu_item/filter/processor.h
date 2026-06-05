@@ -51,6 +51,9 @@ public:
 		case FilterMode::PRISM:
 			setValue(5);
 			break;
+		case FilterMode::OTT:
+			setValue(6);
+			break;
 		default:
 			setValue(0); // OFF / Standard Filter
 			break;
@@ -75,6 +78,9 @@ public:
 			break;
 		case 5:
 			mode = FilterMode::PRISM;
+			break;
+		case 6:
+			mode = FilterMode::OTT;
 			break;
 		default:
 			mode = FilterMode::TRANSISTOR_24DB; // Fall back to standard filter
@@ -101,6 +107,7 @@ public:
 		    l10n::getView(STRING_FOR_VOCODER),
 		    l10n::getView(STRING_FOR_FREQ_SHIFTER),
 		    l10n::getView(STRING_FOR_PRISM),
+		    l10n::getView(STRING_FOR_MULTIBAND_COMP),
 		};
 	}
 
@@ -115,7 +122,7 @@ public:
 		FilterMode currentMode = sound->lpfMode;
 		if (currentMode == FilterMode::TUNED_COMB || currentMode == FilterMode::RESONATOR
 		    || currentMode == FilterMode::VOCODER || currentMode == FilterMode::FREQ_SHIFTER
-		    || currentMode == FilterMode::PRISM) {
+		    || currentMode == FilterMode::PRISM || currentMode == FilterMode::OTT) {
 			return true;
 		}
 

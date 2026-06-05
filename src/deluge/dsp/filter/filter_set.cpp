@@ -85,6 +85,9 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		else if (lpfMode_ == FilterMode::PHASER) {
 			lpfilter.phaser.filterMono(startSample, endSample, sampleIncrement);
 		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			lpfilter.ott.filterMono(startSample, endSample, sampleIncrement);
+		}
 		else {
 			lpfilter.ladder.filterMono(startSample, endSample, sampleIncrement);
 		}
@@ -115,6 +118,9 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		}
 		else if (lpfMode_ == FilterMode::PHASER) {
 			lpfilter.phaser.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			lpfilter.ott.filterStereo(startSample, endSample);
 		}
 		else {
 			lpfilter.ladder.filterStereo(startSample, endSample);
