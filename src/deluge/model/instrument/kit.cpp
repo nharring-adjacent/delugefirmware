@@ -664,7 +664,7 @@ yesTickParamManager:
 
 void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                        int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-                       bool isClipActive, q31_t targetVolume) {
+                       bool isClipActive) {
 
 	ParamManager* paramManager = getParamManager(modelStack->song);
 
@@ -683,24 +683,15 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuf
 		int32_t pitchAdjust =
 		    getFinalParameterValueExp(kMaxSampleValue, unpatchedParams->getValue(params::UNPATCHED_PITCH_ADJUST) >> 3);
 
-		GlobalEffectableForClip::renderedLastTime =
-		    renderGlobalEffectableForClip(modelStackWithTimelineCounter, targetBuffer, nullptr, reverbBuffer,
-		                                  q31_mult(reverbAmountAdjust, targetVolume), sideChainHitPending,
-		                                  shouldLimitDelayFeedback, isClipActive, pitchAdjust, 134217728, 134217728);
-
-		// Apply targetVolume to the buffer manually for this simplified path
-		if (targetVolume != ONE_Q31) {
-			for (auto& s : targetBuffer) {
-				s.l = q31_mult(s.l, targetVolume);
-				s.r = q31_mult(s.r, targetVolume);
-			}
-		}
+		GlobalEffectableForClip::renderedLastTime = renderGlobalEffectableForClip(
+		    modelStackWithTimelineCounter, targetBuffer, nullptr, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
+		    shouldLimitDelayFeedback, isClipActive, pitchAdjust, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
 		GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, targetBuffer, reverbBuffer,
 		                                      reverbAmountAdjust, sideChainHitPending, shouldLimitDelayFeedback,
-		                                      isClipActive, OutputType::KIT, recorder, targetVolume);
+		                                      isClipActive, OutputType::KIT, recorder);
 	}
 
 	// For Midi and Gate rows, we need to call the render method of the arpeggiator post-output

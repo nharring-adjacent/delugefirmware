@@ -2370,7 +2370,7 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 
 void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> targetBuffer,
                    int32_t* reverbBuffer, int32_t sideChainHitPending, int32_t reverbAmountAdjust,
-                   bool shouldLimitDelayFeedback, int32_t pitchAdjust, SampleRecorder* recorder, q31_t targetVolume) {
+                   bool shouldLimitDelayFeedback, int32_t pitchAdjust, SampleRecorder* recorder) {
 
 	if (skippingRendering) {
 		compressor.gainReduction = 0;
@@ -2435,21 +2435,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 			const auto busSourceUnderlying = util::to_underlying(busSource);
 			int32_t old = globalSourceValues[busSourceUnderlying];
 
-			uint32_t prevSlot = (AudioEngine::audioBlockSequence - 1) & 3;
-			auto& busBuf = AudioEngine::internalBusses[i].slots[prevSlot];
-
-			// Calculate Peak
-			int32_t peak = 0;
-			for (const auto& sample : busBuf) {
-				int32_t absL = sample.l < 0 ? -sample.l : sample.l;
-				int32_t absR = sample.r < 0 ? -sample.r : sample.r;
-				if (absL > peak)
-					peak = absL;
-				if (absR > peak)
-					peak = absR;
-			}
-
-			globalSourceValues[busSourceUnderlying] = peak;
+			globalSourceValues[busSourceUnderlying] = AudioEngine::internalBusPeaks[i];
 			uint32_t anyChange = (old != globalSourceValues[busSourceUnderlying]);
 			sourcesChanged |= anyChange << busSourceUnderlying;
 		}
@@ -2580,7 +2566,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 			bool stillGoing =
 			    voice->render(modelStackWithSoundFlags, sound_mono.data(), sound_mono.size(), voice_rendered_in_stereo,
-			                  applyingPanAtVoiceLevel, sourcesChanged, doLPF, doHPF, pitchAdjust, targetVolume);
+			                  applyingPanAtVoiceLevel, sourcesChanged, doLPF, doHPF, pitchAdjust);
 			if (!stillGoing) {
 				this->checkVoiceExists(voice, "E201");
 				this->freeActiveVoice(voice, modelStackWithSoundFlags, false);

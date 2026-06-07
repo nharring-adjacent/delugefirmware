@@ -408,6 +408,10 @@ void KeyboardScreen::noteOff(ModelStack& modelStack, Instrument& activeInstrumen
 	}
 }
 
+ActionResult KeyboardScreen::timerCallback() {
+	return layout_list[getCurrentInstrumentClip()->keyboardState.currentLayout]->timerCallback();
+}
+
 ActionResult KeyboardScreen::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
 

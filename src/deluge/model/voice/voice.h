@@ -97,7 +97,7 @@ public:
 	void setAsUnassigned(ModelStackWithSoundFlags* modelStack, bool deletingSong = false);
 	bool render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples, bool stereoBuffer,
 	            bool applyingPanAtVoiceLevel, uint32_t sourcesChanged, bool doLPF, bool doHPF,
-	            int32_t externalPitchAdjust, q31_t targetVolume = ONE_Q31);
+	            int32_t externalPitchAdjust);
 
 	void calculatePhaseIncrements(ModelStackWithSoundFlags* modelStack);
 	bool sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, MarkerType markerType);

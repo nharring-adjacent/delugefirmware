@@ -256,6 +256,11 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 		writer.writeAttribute("isArmedForRecording", armedForRecording);
 		writer.writeAttribute("activeModFunction", modKnobMode);
 		writer.writeAttribute("destinations", destinations);
+		writer.writeAttribute("sendLevel0", sendLevels[0]);
+		writer.writeAttribute("sendLevel1", sendLevels[1]);
+		writer.writeAttribute("sendLevel2", sendLevels[2]);
+		writer.writeAttribute("sendLevel3", sendLevels[3]);
+		writer.writeAttribute("sendLevel4", sendLevels[4]);
 
 		if (clipInstances.getNumElements()) {
 			writer.insertCommaIfNeeded();
@@ -333,7 +338,30 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 	}
 
 	else if (!strcmp(tagName, "destinations")) {
-		destinations = reader.readTagOrAttributeValueInt();
+		destinations = reader.readTagOrAttributeValueInt() & (MASTER | BUS_A | BUS_B | BUS_C | BUS_D);
+		if (destinations == 0) {
+			destinations = MASTER;
+		}
+	}
+
+	else if (!strcmp(tagName, "sendLevel0")) {
+		sendLevels[0] = reader.readTagOrAttributeValueInt();
+	}
+
+	else if (!strcmp(tagName, "sendLevel1")) {
+		sendLevels[1] = reader.readTagOrAttributeValueInt();
+	}
+
+	else if (!strcmp(tagName, "sendLevel2")) {
+		sendLevels[2] = reader.readTagOrAttributeValueInt();
+	}
+
+	else if (!strcmp(tagName, "sendLevel3")) {
+		sendLevels[3] = reader.readTagOrAttributeValueInt();
+	}
+
+	else if (!strcmp(tagName, "sendLevel4")) {
+		sendLevels[4] = reader.readTagOrAttributeValueInt();
 	}
 
 	else if (!strcmp(tagName, "colour")) {

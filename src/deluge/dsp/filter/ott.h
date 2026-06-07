@@ -36,9 +36,22 @@ public:
 	void doFilterStereo(q31_t* startSample, q31_t* endSample);
 	void resetFilter();
 
+	float getBandEnv(int bandIdx) const {
+		if (bandIdx >= 0 && bandIdx < 3)
+			return bands[bandIdx].env;
+		return 0.0f;
+	}
+
+	float getBandOutLevel(int bandIdx) const {
+		if (bandIdx >= 0 && bandIdx < 3)
+			return bands[bandIdx].outLevel;
+		return 0.0f;
+	}
+
 private:
 	struct BandState {
 		float env;
+		float outLevel;
 		BasicFilterComponent lpL, lpR;
 		BasicFilterComponent hpL, hpR;
 	};

@@ -37,6 +37,12 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		else if (hpfMode_ == FilterMode::PHASER) {
 			hpfilter.phaser.filterMono(startSample, endSample, sampleIncrement);
 		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			hpfilter.freqShifter.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			hpfilter.prism.filterMono(startSample, endSample, sampleIncrement);
+		}
 		else if ((hpfMode_ == FilterMode::SVF_BAND) || (hpfMode_ == FilterMode::SVF_NOTCH)) {
 			hpfilter.svf.filterMono(startSample, endSample, sampleIncrement);
 		}
@@ -53,6 +59,12 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 		}
 		else if (hpfMode_ == FilterMode::PHASER) {
 			hpfilter.phaser.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			hpfilter.freqShifter.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			hpfilter.prism.filterStereo(startSample, endSample);
 		}
 		else if ((hpfMode_ == FilterMode::SVF_BAND) || (hpfMode_ == FilterMode::SVF_NOTCH)) {
 			hpfilter.svf.filterStereo(startSample, endSample);
@@ -228,8 +240,8 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			                                        lshiftAndSaturate<2>(lpfMorph), filterGain, lpfFormantTable, pitch,
 			                                        modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
-		else if (lpfMode_ == FilterMode::COMB || lpfMode_ == FilterMode::TUNED_COMB || lpfMode_ == FilterMode::RESONATOR
-		         || lpfMode_ == FilterMode::VOCODER) {
+		else if (lpfMode_ == FilterMode::COMB || lpfMode_ == FilterMode::TUNED_COMB
+		         || lpfMode_ == FilterMode::RESONATOR) {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::COMB) {
 				lpfilter.comb.reset(lastLPFMode_ == FilterMode::OFF);
 			}
@@ -237,14 +249,14 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			                                     modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		else if (lpfMode_ == FilterMode::VOCODER) {
-			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::COMB) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::VOCODER) {
 				lpfilter.vocoder.reset(lastLPFMode_ == FilterMode::OFF);
 			}
 			filterGain = lpfilter.vocoder.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
 			                                        modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		else if (lpfMode_ == FilterMode::FREQ_SHIFTER) {
-			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PHASER) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::FREQ_SHIFTER) {
 				lpfilter.freqShifter.reset(lastLPFMode_ == FilterMode::OFF);
 			}
 			filterGain =
@@ -252,11 +264,18 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			                                   modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		else if (lpfMode_ == FilterMode::PRISM) {
-			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PHASER) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PRISM) {
 				lpfilter.prism.reset(lastLPFMode_ == FilterMode::OFF);
 			}
 			filterGain = lpfilter.prism.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
 			                                      modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::OTT) {
+				lpfilter.ott.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.ott.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                    modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		else if (lpfMode_ == FilterMode::PHASER) {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PHASER) {
@@ -303,6 +322,21 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			                                       modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::PHASER) {
 				hpfilter.phaser.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			filterGain =
+			    hpfilter.freqShifter.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                   modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::FREQ_SHIFTER) {
+				hpfilter.freqShifter.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			filterGain = hpfilter.prism.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                      modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::PRISM) {
+				hpfilter.prism.reset(lastHPFMode_ == FilterMode::OFF);
 			}
 		}
 		// otherwise it's an SVF (SVF_BAND or SVF_NOTCH)

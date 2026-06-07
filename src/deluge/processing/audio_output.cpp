@@ -96,7 +96,7 @@ void AudioOutput::cloneFrom(ModControllableAudio* other) {
 
 void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
                                int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-                               bool isClipActive, q31_t targetVolume) {
+                               bool isClipActive) {
 
 	ParamManager* paramManager = getParamManager(modelStack->song);
 
@@ -104,7 +104,7 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> t
 
 	GlobalEffectableForClip::renderOutput(modelStackWithTimelineCounter, paramManager, targetBuffer, reverbBuffer,
 	                                      reverbAmountAdjust, sideChainHitPending, shouldLimitDelayFeedback,
-	                                      isClipActive, OutputType::AUDIO, recorder, targetVolume);
+	                                      isClipActive, OutputType::AUDIO, recorder);
 }
 
 void AudioOutput::resetEnvelope() {
@@ -266,7 +266,7 @@ renderEnvelope:
 		std::byte modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* songModelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 		outputRecordingFrom->renderOutput(songModelStack, output, reverbBuffer, reverbAmountAdjust, sideChainHitPending,
-		                                  shouldLimitDelayFeedback, isClipActive, ONE_Q31);
+		                                  shouldLimitDelayFeedback, isClipActive);
 	}
 	return rendered;
 }

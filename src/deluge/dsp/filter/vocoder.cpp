@@ -105,7 +105,12 @@ q31_t VocoderFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 			bands[b].carrierL.filterMono(&cBand, &cBand + 1);
 
 			// Modulate carrier band by modulator envelope
-			output += multiply_32x32_rshift32_rounded(cBand, bands[b].envelope) << 1;
+			q31_t res = multiply_32x32_rshift32_rounded(cBand, bands[b].envelope) << 1;
+			output += res;
+
+			// Tracking output level for visualization
+			float oL = (float)res / ONE_Q31f;
+			bands[b].outLevel = 0.99f * bands[b].outLevel + 0.01f * std::abs(oL);
 		}
 
 		*s = output;
@@ -152,8 +157,15 @@ q31_t VocoderFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mo
 			bands[b].carrierL.filterMono(&cBandL, &cBandL + 1);
 			bands[b].carrierR.filterMono(&cBandR, &cBandR + 1);
 
-			outL += multiply_32x32_rshift32_rounded(cBandL, bands[b].envelope) << 1;
-			outR += multiply_32x32_rshift32_rounded(cBandR, bands[b].envelope) << 1;
+			q31_t resL = multiply_32x32_rshift32_rounded(cBandL, bands[b].envelope) << 1;
+			q31_t resR = multiply_32x32_rshift32_rounded(cBandR, bands[b].envelope) << 1;
+			outL += resL;
+			outR += resR;
+
+			// Tracking output level for visualization
+			float oL = (float)resL / ONE_Q31f;
+			float oR = (float)resR / ONE_Q31f;
+			bands[b].outLevel = 0.99f * bands[b].outLevel + 0.01f * std::sqrt((oL * oL + oR * oR) * 0.5f + 1e-12f);
 		}
 
 		*s = outL;

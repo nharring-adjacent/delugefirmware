@@ -207,6 +207,7 @@ TaskID routine_task_id = -1;
 
 uint32_t audioBlockSequence = 0;
 std::array<InternalBus, kNumInternalBusses> internalBusses;
+std::array<int32_t, kNumInternalBusses> internalBusPeaks;
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
 void init() {
@@ -613,6 +614,22 @@ void renderAudio(size_t numSamples) {
 
 	memset(&renderingMemory, 0, renderingBuffer.size_bytes());
 	memset(&reverbMemory, 0, reverbBuffer.size_bytes());
+
+	// Calculate peaks for modulation (using the slot that was just completed)
+	uint32_t prevSlot = audioBlockSequence & 3;
+	for (int i = 0; i < kNumInternalBusses; i++) {
+		auto& busBuf = internalBusses[i].slots[prevSlot];
+		int32_t peak = 0;
+		for (size_t j = 0; j < numSamples; j++) {
+			int32_t absL = busBuf[j].l < 0 ? -busBuf[j].l : busBuf[j].l;
+			int32_t absR = busBuf[j].r < 0 ? -busBuf[j].r : busBuf[j].r;
+			if (absL > peak)
+				peak = absL;
+			if (absR > peak)
+				peak = absR;
+		}
+		internalBusPeaks[i] = peak;
+	}
 
 	// Update sequence and clear current bus slots
 	audioBlockSequence++;

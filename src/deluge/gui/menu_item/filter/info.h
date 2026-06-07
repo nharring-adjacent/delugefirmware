@@ -70,6 +70,14 @@ public:
 		}
 	}
 	void setMode(int32_t value) const { setModeForModControllable(value, soundEditor.currentModControllable); }
+	void setMode(::FilterMode mode) const {
+		if (slot == FilterSlot::LPF) {
+			soundEditor.currentModControllable->lpfMode = mode;
+		}
+		else {
+			soundEditor.currentModControllable->hpfMode = mode;
+		}
+	}
 	void setModeForModControllable(int32_t value, ModControllableAudio* modControllable) const {
 		if (slot == FilterSlot::HPF) {
 			// Past the end of the array is the "Off" menu entry.
@@ -88,6 +96,14 @@ public:
 			else {
 				modControllable->lpfMode = static_cast<FilterMode>(value);
 			}
+		}
+	}
+	void setModeForModControllable(::FilterMode mode, ModControllableAudio* modControllable) const {
+		if (slot == FilterSlot::LPF) {
+			modControllable->lpfMode = mode;
+		}
+		else {
+			modControllable->hpfMode = mode;
 		}
 	}
 	FilterParamType getFilterParamType() const { return type; }

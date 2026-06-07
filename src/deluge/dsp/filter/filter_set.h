@@ -55,11 +55,11 @@ union HighPass {
 	// Formant + Phaser are also accepted in the HPF slot (kHpfModes in filter_config.h).
 	// Their state is small (~tens of bytes each), so adding them to the union doesn't grow
 	// HighPass's footprint meaningfully — it stays dominated by the largest of these,
-	// which is still HpLadderFilter / SVFilter, not the new entries. Comb is deliberately
-	// NOT included: its 4 KB delay buffer would double the per-voice filter RAM, and
-	// HIGH_TO_LOW routing with a Comb LPF already gives the equivalent signal chain.
+	// which is still HpLadderFilter / SVFilter, not the new entries.
 	FormantFilter formant;
 	PhaserFilter phaser;
+	FreqShifterFilter freqShifter;
+	PrismFilter prism;
 	HighPass() {}
 };
 
@@ -96,6 +96,7 @@ private:
 	void renderHPFLongStereo(q31_t* startSample, q31_t* endSample);
 	void renderHPFLong(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement = 1);
 
+public:
 	// all filters share a state. This is fine since they just hold plain data and initialization is handled by
 	// reset/configure calls.  This is faster than using a variant at the cost of not throwing on incorrect access.
 	// However since there are no invariants to uphold, the worst case scenario is an audio glitch so whatever
@@ -103,6 +104,7 @@ private:
 	LowPass lpfilter;
 	HighPass hpfilter;
 
+private:
 	bool LPFOn;
 	bool HPFOn;
 };

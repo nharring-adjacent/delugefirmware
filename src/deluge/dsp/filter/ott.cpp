@@ -130,6 +130,12 @@ q31_t OTTFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode lpfMode,
 
 		outL += multiply_32x32_rshift32(bandL[b], gainFixed) << 2;
 		outR += multiply_32x32_rshift32(bandR[b], gainFixed) << 2;
+
+		// Track output level for visualization
+		float oL = float(multiply_32x32_rshift32(bandL[b], gainFixed)) / ONE_Q31f;
+		float oR = float(multiply_32x32_rshift32(bandR[b], gainFixed)) / ONE_Q31f;
+		float targetOut = std::sqrt((oL * oL + oR * oR) * 0.5f + 1e-12f);
+		s.outLevel = 0.99f * s.outLevel + 0.01f * targetOut;
 	}
 
 	// Mix

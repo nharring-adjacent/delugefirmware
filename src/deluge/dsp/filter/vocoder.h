@@ -55,12 +55,19 @@ public:
 		return 0;
 	}
 
+	float getBandOutLevel(int bandIdx) const {
+		if (bandIdx >= 0 && bandIdx < kNumBands)
+			return bands[bandIdx].outLevel;
+		return 0.0f;
+	}
+
 private:
 	struct Band {
 		SVFilter carrierL;
 		SVFilter carrierR;
 		SVFilter modulator;
 		q31_t envelope;
+		float outLevel;
 	};
 
 	Band bands[kNumBands];

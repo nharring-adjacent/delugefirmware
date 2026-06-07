@@ -29,7 +29,7 @@
 
 void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer,
                                       int32_t* reverbBuffer, int32_t reverbAmountAdjust, int32_t sideChainHitPending,
-                                      bool shouldLimitDelayFeedback, bool isClipActive, q31_t /*targetVolume*/) {
+                                      bool shouldLimitDelayFeedback, bool isClipActive) {
 	// MIDI / CV arpeggiator
 	if (activeClip) {
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;

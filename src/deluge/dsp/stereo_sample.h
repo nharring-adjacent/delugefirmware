@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "util/fixedpoint.h"
 #include "util/functions.h"
 
 struct StereoSample {

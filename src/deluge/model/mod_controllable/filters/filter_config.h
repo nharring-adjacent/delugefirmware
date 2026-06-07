@@ -80,25 +80,33 @@ FilterMode stringToLPFType(char const* string);
 
 namespace deluge::dsp::filter {
 
-enum class FilterFamily { LP_LADDER, FORMANT, COMB, PHASER, SVF, HP_LADDER, NONE };
-constexpr uint8_t kNumFamilies = 6;
+enum class FilterFamily { LP_LADDER, FORMANT, COMB, PHASER, SVF, HP_LADDER, VOCODER, FREQ_SHIFTER, PRISM, OTT, NONE };
+constexpr uint8_t kNumFamilies = 10;
 enum LpLadderType { LP12, LP24, DRIVE };
 constexpr uint8_t kNumLadders = 3;
 enum FormantType { FORMANT_SINGLE };
 constexpr uint8_t kNumFormants = 1;
-enum CombType { COMB_SINGLE, TUNED, RESONATOR, VOCODER_TYPE };
-constexpr uint8_t kNumCombs = 4;
-enum PhaserType { PHASER_SINGLE, FREQ_SHIFTER_TYPE, PRISM_TYPE, OTT_TYPE };
-constexpr uint8_t kNumPhasers = 4;
+enum CombType { COMB_SINGLE, TUNED, RESONATOR };
+constexpr uint8_t kNumCombs = 3;
+enum PhaserType { PHASER_SINGLE };
+constexpr uint8_t kNumPhasers = 1;
 enum SVFType { BAND, NOTCH };
 constexpr uint8_t kNumSVF = 2;
 enum HPFType { HP12 };
 constexpr uint8_t kNumHPLadders = 1;
+enum VocoderType { VOCODER_SINGLE };
+constexpr uint8_t kNumVocoders = 1;
+enum FreqShifterType { FREQ_SHIFTER_SINGLE };
+constexpr uint8_t kNumFreqShifters = 1;
+enum PrismType { PRISM_SINGLE };
+constexpr uint8_t kNumPrisms = 1;
+enum OTTType { OTT_SINGLE };
+constexpr uint8_t kNumOTT = 1;
 
 using specificFilterType = uint8_t;
 // must match order of filter family declaration for indexing to work
-constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders, kNumFormants, kNumCombs,
-                                                 kNumPhasers, kNumSVF,      kNumHPLadders};
+constexpr uint8_t numForVariant[kNumFamilies] = {kNumLadders,   kNumFormants, kNumCombs,        kNumPhasers, kNumSVF,
+                                                 kNumHPLadders, kNumVocoders, kNumFreqShifters, kNumPrisms,  kNumOTT};
 
 /// A filters family (types which can all share an implementation for toggling) and specific type within that family
 class SpecificFilter {
@@ -142,7 +150,6 @@ public:
 		case FilterMode::COMB:
 		case FilterMode::TUNED_COMB:
 		case FilterMode::RESONATOR:
-		case FilterMode::VOCODER:
 			family = FilterFamily::COMB;
 			if (mode == FilterMode::COMB)
 				type = CombType::COMB_SINGLE;
@@ -150,22 +157,26 @@ public:
 				type = CombType::TUNED;
 			else if (mode == FilterMode::RESONATOR)
 				type = CombType::RESONATOR;
-			else
-				type = CombType::VOCODER_TYPE;
+			break;
+		case FilterMode::VOCODER:
+			family = FilterFamily::VOCODER;
+			type = VocoderType::VOCODER_SINGLE;
+			break;
+		case FilterMode::FREQ_SHIFTER:
+			family = FilterFamily::FREQ_SHIFTER;
+			type = FreqShifterType::FREQ_SHIFTER_SINGLE;
+			break;
+		case FilterMode::PRISM:
+			family = FilterFamily::PRISM;
+			type = PrismType::PRISM_SINGLE;
+			break;
+		case FilterMode::OTT:
+			family = FilterFamily::OTT;
+			type = OTTType::OTT_SINGLE;
 			break;
 		case FilterMode::PHASER:
-		case FilterMode::FREQ_SHIFTER:
-		case FilterMode::PRISM:
-		case FilterMode::OTT:
 			family = FilterFamily::PHASER;
-			if (mode == FilterMode::PHASER)
-				type = PhaserType::PHASER_SINGLE;
-			else if (mode == FilterMode::FREQ_SHIFTER)
-				type = PhaserType::FREQ_SHIFTER_TYPE;
-			else if (mode == FilterMode::PRISM)
-				type = PhaserType::PRISM_TYPE;
-			else
-				type = PhaserType::OTT_TYPE;
+			type = PhaserType::PHASER_SINGLE;
 			break;
 		}
 	}
@@ -186,10 +197,9 @@ public:
 		case FilterFamily::FORMANT:
 			return shortName ? l10n::String::STRING_FOR_VOWEL_SHORT : l10n::String::STRING_FOR_VOWEL;
 		case FilterFamily::COMB:
-			if (type == CombType::VOCODER_TYPE) {
-				return shortName ? l10n::String::STRING_FOR_WARP_SHORT : l10n::String::STRING_FOR_WARP;
-			}
 			return shortName ? l10n::String::STRING_FOR_DAMPING_SHORT : l10n::String::STRING_FOR_DAMPING;
+		case FilterFamily::VOCODER:
+			return shortName ? l10n::String::STRING_FOR_WARP_SHORT : l10n::String::STRING_FOR_WARP;
 		case FilterFamily::PHASER:
 			return shortName ? l10n::String::STRING_FOR_FEEDBACK_SHORT : l10n::String::STRING_FOR_FEEDBACK;
 		default:

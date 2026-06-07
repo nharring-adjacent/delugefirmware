@@ -37,9 +37,13 @@ Any Synth track can use an internal bus as its oscillator source.
 To make specialized DSP tools easier to find, a dynamic **Processor** menu appears automatically.
 
 ### 3.1 How to Access
-*   **Where it is**: The `PROC` menu appears in the **Oscillator** horizontal menu group and the **Sound** root menu.
-*   **When it shows**: It only appears if an Oscillator is set to a **Bus**, or if a processor is already active.
-*   **What it does**: Selecting a processor automatically configures the track's **LPF slot**. Choosing `---` (None) returns the slot to a standard transistor filter.
+*   **Processor Menu (`PROC`)**: Appears in the **Oscillator** group and **Sound** root menu when an Oscillator is set to a **Bus**. It provides a quick way to select specialized DSP tools.
+*   **LPF Mode Menu**: If you prefer the standard workflow, specialized bus-processors (Tuned Comb, Resonator, Vocoder, Spectral Prism, Frequency Shifter, and OTT) also appear in the standard **LPF slot** menu (`LPF` > `MODE`) ONLY when a Bus input is active on the track.
+*   **What it does**: Selecting a processor automatically configures the track's **LPF slot**. Choosing `---` (None) or a standard filter returns the slot to normal.
+*   **Notes Mode**: While a processor is active, you can play notes in the clip to control the "tuned" aspects of the DSP.
+
+### 3.2 High-Pass Filter Slot Support
+The track's **HPF slot** can also be used as a processor. `FRQS` (Frequency Shifter) and `PRSM` (Harmonic Prism) are fully supported in the HPF position, allowing you to stack two different processors on a single track (e.g., a Vocoder on the LPF and a Frequency Shifter on the HPF).
 
 ---
 
@@ -110,7 +114,7 @@ When a track is using a Color Bass processor (like OTT, Vocoder, Prism, etc.), y
 
 ### 6.2 Visualizations and Controls
 
-The pad matrix will light up with a dynamic, high-framerate (~33fps) visualization specific to the active processor. Sliding your finger across the X and Y axes of the pads will directly modify the underlying parameters, allowing for expressive, fader-like control.
+The pad matrix features dynamic, high-framerate (~33fps) visualizations for all processor modes. These visualizers use a safe snapshotting mechanism to provide real-time feedback from the audio engine without thread interference. Sliding your finger across the X and Y axes of the pads directly modifies parameters with fader-like precision.
 
 *   **Multiband Compressor (`MULT`)**:
     *   **Visuals**: The grid is split into three 5-column strips (Low, Mid, High). A green bar acts as an RMS envelope follower for each band. Red and Blue dots sit on rows 5 and 4, representing the Downward and Upward compression thresholds.
@@ -119,11 +123,11 @@ The pad matrix will light up with a dynamic, high-framerate (~33fps) visualizati
     *   **Visuals**: A 16-column real-time spectral analyzer! The 8 vocoder bands are spread across the grid (2 columns per band), drawn as cyan vertical bars that dance to the audio envelope.
     *   **Control**: Sliding on the **Y-Axis** controls the Release Time (Morph), allowing you to "draw" the envelope response speed dynamically.
 *   **Harmonic Prism (`PRSM`)**:
-    *   **Visuals**: The 8 dispersion stages are mapped to 2 columns each, drawn as a beautiful, reactive rainbow gradient.
+    *   **Visuals**: The 8 dispersion stages are mapped to 2 columns each, drawn as a reactive rainbow gradient indicating the energy in each tuned stage.
     *   **Control**: **Y-Axis** controls the Spread/Detune (Morph). **X-Axis** controls global Feedback (Resonance).
 *   **Tuned Comb & Resonator (`TCOM` / `RESN`)**:
     *   **Visuals**: We reach directly into the 512-sample comb delay line buffer, downsample it to 16 chunks, and draw the absolute peaks as a real-time yellow waveform across the grid.
     *   **Control**: **Y-Axis** controls Damping (Morph). **X-Axis** controls Feedback (Resonance).
 *   **Frequency Shifter (`FRQS`)**:
-    *   **Visuals**: Displays the internal phase accumulator of the quadrature oscillator as a sweeping magenta dot with a dimmer trail, letting you "see" the frequency shift speed.
+    *   **Visuals**: A sweeping magenta dot with a dimmer trail tracks the quadrature oscillator's phase, providing visual feedback of the shift speed.
     *   **Control**: **X-Axis** controls the Shift Amount (Frequency). **Y-Axis** controls the Ringmod Mix (Morph).

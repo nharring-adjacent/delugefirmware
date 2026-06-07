@@ -34,6 +34,7 @@ public:
 	void precalculate() override;
 
 	void renderPads(RGB image[][kDisplayWidth + kSideBarWidth]) override;
+	ActionResult timerCallback() override;
 
 	l10n::String name() override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_PROCESSOR; }
 

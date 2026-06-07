@@ -37,7 +37,7 @@ public:
 
 	void renderOutput(ModelStack* modelStack, std::span<StereoSample> buffer, int32_t* reverbBuffer,
 	                  int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
-	                  bool isClipActive, q31_t targetVolume = ONE_Q31) override;
+	                  bool isClipActive) override;
 
 	// A timelineCounter is required
 	void offerReceivedCCToLearnedParams(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,

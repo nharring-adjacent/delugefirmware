@@ -242,6 +242,7 @@ struct InternalBus {
 };
 constexpr int kNumInternalBusses = 4;
 extern std::array<InternalBus, kNumInternalBusses> internalBusses;
+extern std::array<int32_t, kNumInternalBusses> internalBusPeaks;
 
 /// returns whether a voice is allowed to start right now - otherwise it should be deferred to the next tick
 bool allowedToStartVoice();

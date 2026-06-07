@@ -55,6 +55,8 @@ public:
 		idxR = 0;
 	}
 
+	const q31_t* getBufferChunkMaxPtr() const { return bufferL; }
+
 	// For visualization: returns the absolute maximum amplitude in a specific chunk of the delay line.
 	// kMaxDelay (512) divided by 16 chunks = 32 samples per chunk.
 	float getBufferChunkMax(int chunkIdx) const {

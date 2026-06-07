@@ -155,6 +155,10 @@ static inline q31_t multiply_32x32_rshift32_rounded(q31_t a, q31_t b) {
 	return (int32_t)(((int64_t)a * b + 0x80000000) >> 32);
 }
 
+static inline q31_t q31_mult(q31_t a, q31_t b) {
+	return (q31_t)((int64_t)multiply_32x32_rshift32(a, b) * 2);
+}
+
 // Multiplies A and B, adds to sum, and returns output
 static inline q31_t multiply_accumulate_32x32_rshift32(q31_t sum, q31_t a, q31_t b) {
 	return (int32_t)(((((int64_t)sum) << 32) + ((int64_t)a * b)) >> 32);
