@@ -813,6 +813,12 @@ char const* oscTypeToString(OscType oscType) {
 	case OscType::SUPERSAW:
 		return "supersaw";
 
+	case OscType::VOSIM:
+		return "vosim";
+
+	case OscType::WALSH:
+		return "walsh";
+
 	case OscType::WAVEFOLDER:
 		return "wavefolder";
 
@@ -876,6 +882,12 @@ OscType stringToOscType(char const* string) {
 	}
 	else if (!strcmp(string, "supersaw")) {
 		return OscType::SUPERSAW;
+	}
+	else if (!strcmp(string, "vosim")) {
+		return OscType::VOSIM;
+	}
+	else if (!strcmp(string, "walsh")) {
+		return OscType::WALSH;
 	}
 	else if (!strcmp(string, "wavefolder")) {
 		return OscType::WAVEFOLDER;
@@ -1685,6 +1697,10 @@ uint32_t getOscInitialPhaseForZero(OscType waveType) {
 	switch (waveType) {
 	case OscType::TRIANGLE:
 		return 1073741824;
+
+	case OscType::VOSIM:
+	case OscType::WALSH:
+		return 0;
 
 	default:
 		return 0;

@@ -122,6 +122,21 @@ char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modCo
 				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
 				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
 			}
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_FORMANT);
+			}
+			if (sound->sources[s].oscType == OscType::WALSH) {
+				return l10n::get(l10n::String::STRING_FOR_WALSH_INDEX);
+			}
+		}
+	}
+	if (type == LOCAL_OSC_A_WAVE_INDEX || type == LOCAL_OSC_B_WAVE_INDEX) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (type == LOCAL_OSC_A_WAVE_INDEX) ? 0 : 1;
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_PULSE_DECAY);
+			}
 		}
 	}
 	// clang-format off
@@ -206,6 +221,21 @@ char const* getPatchedParamDisplayName(int32_t p, ModControllableAudio* modContr
 			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
 				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
 				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_FORMANT);
+			}
+			if (sound->sources[s].oscType == OscType::WALSH) {
+				return l10n::get(l10n::String::STRING_FOR_WALSH_INDEX);
+			}
+		}
+	}
+	if (p == LOCAL_OSC_A_WAVE_INDEX || p == LOCAL_OSC_B_WAVE_INDEX) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (p == LOCAL_OSC_A_WAVE_INDEX) ? 0 : 1;
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_PULSE_DECAY);
 			}
 		}
 	}

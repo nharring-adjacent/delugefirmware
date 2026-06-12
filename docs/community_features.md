@@ -1302,7 +1302,14 @@ as an oscillator type within the subtractive engine, so it can be combined with 
     - **Supersaw** (`SSAW`) - a band-limited seven-saw stack inspired by the Roland style.
       `PULSE WIDTH` sets the per-saw detune; `Wave-index` sets side mix, moving from the lone centre
       saw toward the full six-side-saw stack while keeping the centre saw present.
-  - Both saw stacks are anti-aliased (PolyBLEP), so they stay clean even at high pitch.
+    - **VOSIM** (`VOSM`) - a formant oscillator based on Kaegi & Tempelaars' Sin² pulse synthesis.
+      `PULSE WIDTH` sets the **Formant** frequency; `Wave-index` sets the **Pulse/Decay** behavior, 
+      controlling the number of pulses and their exponential attenuation.
+    - **Walsh** (`WLSH`) - an additive oscillator based on Walsh functions (sequency-ordered).
+      `PULSE WIDTH` sets the **Walsh Index** (harmonic complexity). **Enhanced with anti-aliasing**: 
+      the index is dynamically capped based on fundamental frequency to prevent metallic ghost-pitches 
+      and stay below the Nyquist limit.
+  - Both saw stacks and the Walsh oscillator are anti-aliased, so they stay clean even at high pitch.
 
 ### 4.6 - Instrument Clip View - Kit Clip Features
 

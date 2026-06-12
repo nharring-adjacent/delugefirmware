@@ -52,8 +52,8 @@ private:
 		q31_t z1;
 		q31_t a;
 		[[gnu::always_inline]] inline q31_t process(q31_t input) {
-			q31_t v = input - multiply_32x32_rshift32_rounded(a, z1);
-			q31_t output = z1 + multiply_32x32_rshift32_rounded(a, v);
+			q31_t v = input - (multiply_32x32_rshift32_rounded(a, z1) << 1);
+			q31_t output = z1 + (multiply_32x32_rshift32_rounded(a, v) << 1);
 			z1 = v;
 			return output;
 		}

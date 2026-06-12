@@ -115,6 +115,8 @@ public:
 
 		options.emplace_back(l10n::getView(STRING_FOR_HYPERSAW));
 		options.emplace_back(l10n::getView(STRING_FOR_SUPERSAW));
+		options.emplace_back(l10n::getView(STRING_FOR_VOSIM));
+		options.emplace_back(l10n::getView(STRING_FOR_WALSH));
 		options.emplace_back(l10n::getView(STRING_FOR_SAMPLE));
 
 		if (mayUseDx()) {
@@ -189,9 +191,12 @@ public:
 				return OLED::inputIcon;
 			case OscType::WAVETABLE:
 				return OLED::wavetableIcon;
+			case OscType::VOSIM:
 			case OscType::PHASE_DISTORTION:
 			case OscType::WAVEFOLDER:
 				return OLED::sineIcon;
+			case OscType::WALSH:
+				return OLED::squareIcon;
 			default:
 				return OLED::sineIcon;
 			}

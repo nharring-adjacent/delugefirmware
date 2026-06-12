@@ -380,6 +380,8 @@ enum class OscType : uint8_t {
 	WAVETABLE,
 	HYPERSAW,
 	SUPERSAW,
+	VOSIM,
+	WALSH,
 	SAMPLE,
 	DX7,
 	INPUT_L,

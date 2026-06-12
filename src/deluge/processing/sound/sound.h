@@ -233,6 +233,7 @@ public:
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
 
 	virtual bool isDrum() { return false; }
+	virtual bool isBusProcessor() { return isBusProcessorMode(lpfMode); }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
 	void recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelStack);
 	Error loadAllAudioFiles(bool mayActuallyReadFiles);

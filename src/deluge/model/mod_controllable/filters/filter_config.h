@@ -46,6 +46,12 @@ constexpr FilterMode kLastLadder = FilterMode::TRANSISTOR_24DB_DRIVE;
 constexpr int32_t kNumLPFModes = util::to_underlying(FilterMode::SVF_NOTCH) + 1;
 constexpr FilterMode lastLpfMode = FilterMode::SVF_NOTCH;
 
+inline bool isBusProcessorMode(FilterMode mode) {
+	return mode == FilterMode::OTT || mode == FilterMode::VOCODER || mode == FilterMode::PRISM
+	       || mode == FilterMode::FREQ_SHIFTER || mode == FilterMode::COMB || mode == FilterMode::TUNED_COMB
+	       || mode == FilterMode::RESONATOR;
+}
+
 // HPF slot accepted modes, in display order. Lookup-table replaces the old
 // kFirstHPFMode arithmetic — that only worked while the HPF modes were contiguous in
 // the FilterMode enum (SVF_BAND, SVF_NOTCH, HPLADDER at positions 6, 7, 8). FORMANT

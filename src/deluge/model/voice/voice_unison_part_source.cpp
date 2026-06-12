@@ -87,6 +87,11 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 					sawStackDriftPhases[i] = CONG;
 				}
 			}
+			if (source->oscType == OscType::VOSIM) {
+				vosimFormantPhase = 0;
+				vosimPulseCount = 0;
+				vosimCurrentBurstAmplitude = 2147483647;
+			}
 		}
 		if (source->oscType == OscType::SUPERSAW) {
 			// Supersaw's stack is always detuned (min 3-cent step), so decorrelate the 7 saws'

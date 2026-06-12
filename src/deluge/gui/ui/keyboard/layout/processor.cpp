@@ -67,22 +67,32 @@ void KeyboardLayoutProcessor::renderPads(RGB image[][kDisplayWidth + kSideBarWid
 	}
 
 	// Get current parameter values for UI indicators (0..ONE_Q31 range)
-	q31_t curRes = sound->paramFinalValues[params::LOCAL_LPF_RESONANCE - params::FIRST_GLOBAL];
-	q31_t curMorph = sound->paramFinalValues[params::LOCAL_LPF_MORPH - params::FIRST_GLOBAL];
-	q31_t curFreq = sound->paramFinalValues[params::LOCAL_LPF_FREQ - params::FIRST_GLOBAL];
+	q31_t curRes = sound->paramFinalValues[util::to_underlying(params::LOCAL_LPF_RESONANCE)
+	                                       - util::to_underlying(params::FIRST_GLOBAL)];
+	q31_t curMorph = sound->paramFinalValues[util::to_underlying(params::LOCAL_LPF_MORPH)
+	                                         - util::to_underlying(params::FIRST_GLOBAL)];
+	q31_t curFreq =
+	    sound
+	        ->paramFinalValues[util::to_underlying(params::LOCAL_LPF_FREQ) - util::to_underlying(params::FIRST_GLOBAL)];
 
 	// Snapshot state from the audio thread safely
 	FilterMode activeMode = FilterMode::OFF;
-	union {
-		float ottOuts[3];
-		float vocoderOuts[8];
+	union Snapshot {
+		struct {
+			float in[3];
+			float out[3];
+		} ott;
+		struct {
+			float in[8];
+			float out[8];
+		} vocoder;
 		float prismEnvs[8];
 		q31_t combBuffer[512]; // We'll just copy one channel for visualization
 		struct {
 			uint32_t phase;
 			q31_t mix;
 		} fs;
-	} snapshot;
+	} snapshot{};
 
 	ENTER_CRITICAL_SECTION();
 	const Sound::ActiveVoice* targetVoice = nullptr;
@@ -92,12 +102,17 @@ void KeyboardLayoutProcessor::renderPads(RGB image[][kDisplayWidth + kSideBarWid
 
 		// Verify voice is actually using this mode before snapshotting
 		if (activeMode == FilterMode::OTT) {
-			for (int i = 0; i < 3; i++)
-				snapshot.ottOuts[i] = (*targetVoice)->filterSet.lpfilter.ott.getBandOutLevel(i);
+			for (int i = 0; i < 3; i++) {
+				snapshot.ott.in[i] = (*targetVoice)->filterSet.lpfilter.ott.getBandEnv(i);
+				snapshot.ott.out[i] = (*targetVoice)->filterSet.lpfilter.ott.getBandOutLevel(i);
+			}
 		}
 		else if (activeMode == FilterMode::VOCODER) {
-			for (int i = 0; i < 8; i++)
-				snapshot.vocoderOuts[i] = (*targetVoice)->filterSet.lpfilter.vocoder.getBandOutLevel(i);
+			for (int i = 0; i < 8; i++) {
+				// Vocoder input bands are the modulator (bus) levels
+				snapshot.vocoder.in[i] = (float)((*targetVoice)->filterSet.lpfilter.vocoder.getBandEnv(i)) / ONE_Q31f;
+				snapshot.vocoder.out[i] = (*targetVoice)->filterSet.lpfilter.vocoder.getBandOutLevel(i);
+			}
 		}
 		else if (activeMode == FilterMode::PRISM) {
 			for (int i = 0; i < 8; i++)
@@ -113,10 +128,11 @@ void KeyboardLayoutProcessor::renderPads(RGB image[][kDisplayWidth + kSideBarWid
 			snapshot.fs.mix = (*targetVoice)->filterSet.lpfilter.freqShifter.getMorphMix();
 		}
 	}
+	else {
+		// No voice active, but we can still show bus levels for some modes if we're monitoring a bus
+		activeMode = sound->lpfMode;
+	}
 	EXIT_CRITICAL_SECTION();
-
-	if (!targetVoice)
-		return;
 
 	if (activeMode == FilterMode::OTT) {
 		// Draw 3 bands (Low, Mid, High)
@@ -124,8 +140,20 @@ void KeyboardLayoutProcessor::renderPads(RGB image[][kDisplayWidth + kSideBarWid
 			int xStart = b * 5;
 			int xEnd = xStart + 4;
 
+			// Input level (dry bus) - draw as a dimmed background
+			float inEnv = snapshot.ott.in[b];
+			float dbIn = 20.0f * std::log10(inEnv + 1e-12f);
+			int32_t inRow = (int32_t)((dbIn + 60.0f) * 7.0f / 60.0f);
+			inRow = std::clamp<int32_t>(inRow, 0, 7);
+
+			for (int y = 0; y <= inRow; ++y) {
+				for (int x = xStart; x <= xEnd; ++x) {
+					image[7 - y][x] = {0, 20, 20}; // Dim Cyan
+				}
+			}
+
 			// Output level (responds to Depth and Makeup Gain dials)
-			float env = snapshot.ottOuts[b];
+			float env = snapshot.ott.out[b];
 			float dbEnv = 20.0f * std::log10(env + 1e-12f);
 			int32_t envRow = (int32_t)((dbEnv + 60.0f) * 7.0f / 60.0f);
 			envRow = std::clamp<int32_t>(envRow, 0, 7);
@@ -156,13 +184,25 @@ void KeyboardLayoutProcessor::renderPads(RGB image[][kDisplayWidth + kSideBarWid
 	else if (activeMode == FilterMode::VOCODER) {
 		// Vocoder has 8 bands
 		for (int b = 0; b < 8; ++b) {
-			float env = snapshot.vocoderOuts[b];
+			int xStart = b * 2;
+			int xEnd = xStart + 1;
+
+			// Input modulator level (cyan background)
+			float inEnv = snapshot.vocoder.in[b];
+			float dbIn = 20.0f * std::log10(inEnv + 1e-12f);
+			int32_t inRow = (int32_t)((dbIn + 60.0f) * 7.0f / 60.0f);
+			inRow = std::clamp<int32_t>(inRow, 0, 7);
+
+			for (int y = 0; y <= inRow; ++y) {
+				image[7 - y][xStart] = {0, 30, 30}; // Dim Cyan
+				image[7 - y][xEnd] = {0, 30, 30};
+			}
+
+			// Output level (responds to carrier and modulator)
+			float env = snapshot.vocoder.out[b];
 			float dbEnv = 20.0f * std::log10(env + 1e-12f);
 			int32_t envRow = (int32_t)((dbEnv + 60.0f) * 7.0f / 60.0f);
 			envRow = std::clamp<int32_t>(envRow, 0, 7);
-
-			int xStart = b * 2;
-			int xEnd = xStart + 1;
 
 			for (int y = 0; y <= envRow; ++y) {
 				image[7 - y][xStart] = {0, 80, 80}; // Cyan
@@ -243,6 +283,7 @@ void KeyboardLayoutProcessor::evaluatePads(PressedPad presses[kMaxNumKeyboardPad
 	}
 
 	Sound* sound = static_cast<Sound*>(soundEditor.currentModControllable);
+	currentNotesState = NotesState{}; // DO NOT trigger notes from the grid
 
 	for (int i = 0; i < kMaxNumKeyboardPadPresses; i++) {
 		if (presses[i].dead || presses[i].x >= kDisplayWidth)
@@ -268,37 +309,38 @@ void KeyboardLayoutProcessor::evaluatePads(PressedPad presses[kMaxNumKeyboardPad
 			}
 		};
 
-		if (sound->lpfMode == FilterMode::OTT) {
-			int b = x / 5;
-			if (b > 2)
-				continue;
-
-			int col = x % 5;
-			if (col <= 2) {
-				setParamValue(params::LOCAL_LPF_RESONANCE, valY);
+		if (presses[i].active) {
+			if (sound->lpfMode == FilterMode::OTT) {
+				int b = x / 5;
+				if (b <= 2) {
+					int col = x % 5;
+					if (col <= 2) {
+						setParamValue(params::LOCAL_LPF_RESONANCE, valY);
+					}
+					else {
+						setParamValue(params::LOCAL_LPF_MORPH, valY);
+					}
+				}
 			}
-			else {
+			else if (sound->lpfMode == FilterMode::VOCODER) {
 				setParamValue(params::LOCAL_LPF_MORPH, valY);
 			}
-		}
-		else if (sound->lpfMode == FilterMode::VOCODER) {
-			setParamValue(params::LOCAL_LPF_MORPH, valY);
-		}
-		else if (sound->lpfMode == FilterMode::PRISM) {
-			setParamValue(params::LOCAL_LPF_MORPH, valY);
-			setParamValue(params::LOCAL_LPF_RESONANCE, valX);
-		}
-		else if (sound->lpfMode == FilterMode::TUNED_COMB || sound->lpfMode == FilterMode::RESONATOR) {
-			setParamValue(params::LOCAL_LPF_MORPH, valY);
-			setParamValue(params::LOCAL_LPF_RESONANCE, valX);
-		}
-		else if (sound->lpfMode == FilterMode::FREQ_SHIFTER) {
-			setParamValue(params::LOCAL_LPF_FREQ, valX);
-			setParamValue(params::LOCAL_LPF_MORPH, valY);
-		}
+			else if (sound->lpfMode == FilterMode::PRISM) {
+				setParamValue(params::LOCAL_LPF_MORPH, valY);
+				setParamValue(params::LOCAL_LPF_RESONANCE, valX);
+			}
+			else if (sound->lpfMode == FilterMode::TUNED_COMB || sound->lpfMode == FilterMode::RESONATOR) {
+				setParamValue(params::LOCAL_LPF_MORPH, valY);
+				setParamValue(params::LOCAL_LPF_RESONANCE, valX);
+			}
+			else if (sound->lpfMode == FilterMode::FREQ_SHIFTER) {
+				setParamValue(params::LOCAL_LPF_FREQ, valX);
+				setParamValue(params::LOCAL_LPF_MORPH, valY);
+			}
 
-		// Mark it dead so it's not processed by other layers
-		presses[i].dead = true;
+			// Mark it dead so it's not processed by other layers, ensuring interactive control only
+			presses[i].dead = true;
+		}
 	}
 }
 

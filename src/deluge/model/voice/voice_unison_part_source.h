@@ -53,4 +53,9 @@ public:
 	// the existing pattern of dxVoice/voiceSample/livePitchShifter being null when unused.
 	uint32_t sawStackPhases[9] = {0};
 	uint32_t sawStackDriftPhases[9] = {0};
+
+	// VOSIM state
+	uint32_t vosimFormantPhase = 0;
+	int32_t vosimPulseCount = 0;
+	int32_t vosimCurrentBurstAmplitude = 2147483647;
 };

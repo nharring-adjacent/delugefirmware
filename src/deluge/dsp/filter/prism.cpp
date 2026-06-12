@@ -73,8 +73,8 @@ q31_t PrismFilter::setConfig(q31_t frequency, q31_t resonance, FilterMode /*mode
 	q31_t delayed = s1 + (q31_t)(((int64_t)(s2 - s1) * (int32_t)fracFixed) >> 16);
 
 	// Allpass: y[n] = g*x[n] + x[n-d] - g*y[n-d]
-	q31_t output = multiply_32x32_rshift32_rounded(state.g, input) + delayed;
-	state.buffer[state.idx] = input - multiply_32x32_rshift32_rounded(state.g, delayed);
+	q31_t output = (multiply_32x32_rshift32_rounded(state.g, input) << 1) + delayed;
+	state.buffer[state.idx] = input - (multiply_32x32_rshift32_rounded(state.g, delayed) << 1);
 
 	// Fast RMS-ish envelope for visualization
 	float outFloat = (float)output / ONE_Q31f;

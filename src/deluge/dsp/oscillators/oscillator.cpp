@@ -22,6 +22,8 @@
 #include "processing/render_wave.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/fixedpoint.h"
+#include "vosim.h"
+#include "walsh.h"
 #include "wavefolder.h"
 
 namespace deluge::dsp {
@@ -54,8 +56,29 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
 		                      amplitudeIncrement, applyAmplitude, bufferStart, numSamples);
 		return;
 	}
+	if (type == OscType::WALSH) [[unlikely]] {
+		dsp::renderWalsh(phase, phaseIncrement, (int32_t)pulseWidth, amplitude, amplitudeIncrement, applyAmplitude,
+		                 bufferStart, numSamples);
+		*startPhase = phase;
+		return;
+	}
+	if (type == OscType::VOSIM) [[unlikely]] {
+		// VOSIM needs some extra state that renderOsc doesn't normally provide for.
+		// We'll use some dummy state for the non-optimized path.
+		static uint32_t formantPhase = 0;
+		static int32_t pulseCount = 0;
+		static int32_t currentBurstAmplitude = 2147483647;
+		uint32_t formantIncrement = pulseWidth;
+		int32_t decay = sourceWaveIndexLastTime + 1073741824;
+
+		dsp::renderVosimStateful(phase, phaseIncrement, formantIncrement, decay, 6, formantPhase, pulseCount,
+		                         currentBurstAmplitude, amplitude, amplitudeIncrement, applyAmplitude, bufferStart,
+		                         numSamples);
+		*startPhase = phase;
+		return;
+	}
 	if (type == OscType::HYPERSAW || type == OscType::SUPERSAW) [[unlikely]] {
-		AudioEngine::logAction("Osc:SawStack-noop-via-renderOsc");
+		AudioEngine::logAction("Osc:Noop-via-renderOsc");
 		return;
 	}
 

@@ -51,6 +51,8 @@
 #include "dsp/oscillators/hypersaw.h"
 #include "dsp/oscillators/oscillator.h"
 #include "dsp/oscillators/supersaw.h"
+#include "dsp/oscillators/vosim.h"
+#include "dsp/oscillators/walsh.h"
 #include "util/misc.h"
 #include <cstring>
 #include <new>
@@ -2502,6 +2504,50 @@ dontUseCache: {}
 				// stereoBuffer is set, mono otherwise).
 				dsp::renderSupersaw(phaseIncrement, detune, mix, unisonParts[u].sources[s].sawStackPhases,
 				                    sourceAmplitude, amplitudeIncrement, true, stereoBuffer, oscBuffer, numSamples);
+			}
+		}
+		else if (sound.sources[s].oscType == OscType::VOSIM) {
+			uint32_t formantIncrement = (uint32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t mix = sourceWaveIndexesLastTime[s] + 1073741824;
+			int32_t decay = mix; // 0 to 2^31
+			int32_t numPulses = 6;
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderVosimStateful(unisonParts[u].sources[s].oscPos, phaseIncrement, formantIncrement, decay,
+			                         numPulses, unisonParts[u].sources[s].vosimFormantPhase,
+			                         unisonParts[u].sources[s].vosimPulseCount,
+			                         unisonParts[u].sources[s].vosimCurrentBurstAmplitude, sourceAmplitude,
+			                         amplitudeIncrement, true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
+			}
+		}
+		else if (sound.sources[s].oscType == OscType::WALSH) {
+			int32_t index = (int32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s] >> 23;
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderWalsh(unisonParts[u].sources[s].oscPos, phaseIncrement, index, sourceAmplitude,
+			                 amplitudeIncrement, true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
 			}
 		}
 		else [[likely]] {

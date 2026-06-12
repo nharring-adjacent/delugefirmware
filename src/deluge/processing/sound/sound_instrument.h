@@ -81,6 +81,7 @@ public:
 	                            int32_t* highestReverbAmountFound) override;
 	uint8_t* getModKnobMode() override { return &modKnobMode; }
 	ArpeggiatorBase* getArp() override;
+	bool isBusProcessor() override { return Sound::isBusProcessor(); }
 	char const* getXMLTag() override { return "sound"; }
 	const char* getName() override { return name.get(); }
 

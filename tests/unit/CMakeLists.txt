@@ -67,6 +67,8 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/dsp/oscillators/wavefolder.cpp
         ../../src/deluge/dsp/oscillators/hypersaw.cpp
         ../../src/deluge/dsp/oscillators/supersaw.cpp
+        ../../src/deluge/dsp/oscillators/vosim.cpp
+        ../../src/deluge/dsp/oscillators/walsh.cpp
         # For filter tests
         ../../src/deluge/dsp/filter/filter.cpp
         ../../src/deluge/dsp/filter/comb.cpp
@@ -95,6 +97,8 @@ add_executable(UnitTests
         oscillator_tests.cpp
         filter_tests.cpp
         arp_flatten_tests.cpp
+        walsh_vosim_tests.cpp
+        bus_processor_accuracy_tests.cpp
         formant_mapping_tests.cpp
         formant_mapping_resolution_tests.cpp
         bus_routing_tests.cpp
