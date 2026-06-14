@@ -46,4 +46,16 @@ public:
 	VoiceSample* voiceSample = nullptr;
 	LivePitchShifter* livePitchShifter = nullptr;
 	DxVoice* dxVoice = nullptr;
+
+	// Per-saw phase accumulators for the saw-stack oscillators (OscType::HYPERSAW and
+	// OscType::SUPERSAW). HYPERSAW uses all 9; SUPERSAW uses the first 7. Inline rather than
+	// side-allocated: 36 bytes per VUPS, only nonzero when one of those types is active. Mirrors
+	// the existing pattern of dxVoice/voiceSample/livePitchShifter being null when unused.
+	uint32_t sawStackPhases[9] = {0};
+	uint32_t sawStackDriftPhases[9] = {0};
+
+	// VOSIM state
+	uint32_t vosimFormantPhase = 0;
+	int32_t vosimPulseCount = 0;
+	int32_t vosimCurrentBurstAmplitude = 2147483647;
 };

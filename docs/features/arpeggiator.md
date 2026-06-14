@@ -77,15 +77,29 @@ setting how many times they are repeated, and setting the direction in which the
       Note: this mode is not available for Kit Rows.
     - `Pattern (PATT)` each time you select this `Note Mode` on the menu it will generate a new pattern for you.
       The pattern is like if you had selected `Played Order` and the Deluge had decided the order for you.
-      Tip: as this mode is the last selectable one, if you try to scroll past the end of the menu, the Deluge
-      will interpret it as a re-selection of the `Pattern` mode and so it will generate a new pattern for you.
+      Tip: re-selecting `Pattern` (scrolling away from it and back) counts as a fresh selection, so the
+      Deluge generates a new pattern each time you land on it.
       Note: the pattern is saved to the song so you can recreate it after reloading the song.
       Note: this mode is not available for Kit Rows.
+    - `Pendulum (PEND)` walks up and then down again like `Up & Down`, but without repeating the top or
+      bottom note when it turns around.
+    - `Converge (CONV)` plays from the outside in: lowest note, highest note, second-lowest,
+      second-highest, and so on towards the middle.
+    - `Diverge (DIVR)` plays from the inside out: it starts at the middle note and fans outward.
+    - `Thirds Up (3RDU)` climbs the held notes two at a time (skipping every other one), then fills in the
+      notes it skipped on the next pass.
+    - `Thirds Down (3RDD)` is the same stride-by-two motion, descending.
+    - `Cascade (CASC)` is a multi-octave waterfall: the note it starts from shifts on each octave.
+    - `Octave Stack (STAK)` plays every step together with the same note one octave up.
+    - `Chord Builder (BLDR)` progressively stacks the held notes into a growing chord, Kurzweil-style.
+    - `Sample & Hold (S&H)` picks a random note and holds it for several steps before choosing another,
+      like an ARP 2600 sample-and-hold.
 - **`Step Repeat (REPE)`**: allows you to set how many times the same note in the pattern is repeated
   before moving on to the next one.
 - **`Rhythm (RHYT)`**: This parameter will play silences in some of the steps. This menu option shows zeroes and dashes,
   "0" means "play note", and "-" means "don't play note" (or play a silence). It can be **automated** and **learned** to
-  golden knobs and MIDI CC (not automatable in MIDI clips). The available options are:
+  golden knobs and MIDI CC (not automatable in MIDI clips). The available options are presets 0-50 (short
+  numeric patterns) plus six longer named groove rhythms, 51-56, up to 16 steps each:
   <details>
   <summary>Rhythm Options</summary>
     <ul>
@@ -140,6 +154,12 @@ setting how many times they are repeated, and setting the direction in which the
       <li>48: 00--0-</li>
       <li>49: 0-0--0</li>
       <li>50: 00-0-0</li>
+      <li>51: Gallop (8-8-16 gallop, TR / MC-303 feel)</li>
+      <li>52: Reverse Gallop (16-8-8 gallop)</li>
+      <li>53: Tresillo (the 3-3-2 Latin pattern)</li>
+      <li>54: Clave (the 3-2 son clave)</li>
+      <li>55: Offbeat (only the "&" of each beat)</li>
+      <li>56: Dotted 8th (dotted-eighth synth gallop)</li>
     </ul>
   </details>
 - **`Sequence Length (LENG)`**: It defines the length of the pattern in number of steps.

@@ -1676,9 +1676,11 @@ doReturnFalse:
 	// it's going to use
 	if (numSamples > 1) {
 		soundEditor.currentSound->killAllVoices();
+		// Save/restore so a caller that already holds the lock isn't silently unlocked here.
+		bool oldAudioRoutineLocked = AudioEngine::audioRoutineLocked;
 		AudioEngine::audioRoutineLocked = true;
 		bool success = soundEditor.currentSource->ranges.ensureEnoughSpaceAllocated(numSamples - 1);
-		AudioEngine::audioRoutineLocked = false;
+		AudioEngine::audioRoutineLocked = oldAudioRoutineLocked;
 
 		if (!success) {
 			delugeDealloc(sortArea);
@@ -1698,7 +1700,9 @@ doReturnFalse:
 
 	soundEditor.setCurrentMultiRange(0);
 
-	AudioEngine::audioRoutineLocked = false;
+	// Note: previously had a redundant unconditional `audioRoutineLocked = false;` here. It was a
+	// no-op on the success path (the if block above already restored the prior state) and on the
+	// numSamples<=1 path it would clobber a lock that some upstream caller might hold.
 
 	// If we've ended up with some samples a whole octave higher than the others, this may be in error
 	int32_t whichSampleIsAnOctaveUp = 0;

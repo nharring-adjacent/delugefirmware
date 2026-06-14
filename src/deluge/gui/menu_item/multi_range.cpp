@@ -201,9 +201,11 @@ void MultiRange::selectEncoderAction(int32_t offset) {
 			// Because range storage is about to change, must unassign all voices, and make sure no more can be assigned
 			// during memory allocation
 			soundEditor.currentSound->killAllVoices();
+			// Save/restore so a caller that already holds the lock isn't silently unlocked here.
+			bool oldAudioRoutineLocked = AudioEngine::audioRoutineLocked;
 			AudioEngine::audioRoutineLocked = true;
 			::MultiRange* newRange = soundEditor.currentSource->ranges.insertMultiRange(newI);
-			AudioEngine::audioRoutineLocked = false;
+			AudioEngine::audioRoutineLocked = oldAudioRoutineLocked;
 			if (!newRange) {
 				display->displayError(Error::INSUFFICIENT_RAM);
 				return;

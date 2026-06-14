@@ -75,6 +75,8 @@ public:
 	// subSlotName = "presetSubSlot");
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
+	bool setActiveClip(ModelStackWithTimelineCounter* modelStack,
+	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::NEVER) override;
 
 	virtual void compensateInstrumentVolumeForResonance(ModelStackWithThreeMainThings* modelStack) {}
 	virtual bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) = 0;
@@ -86,6 +88,7 @@ public:
 	virtual char const* getSubSlotXMLTag() { return "presetSubSlot"; }
 
 	virtual bool isAnyAuditioningHappening() = 0;
+	virtual bool isBusProcessor() { return false; }
 
 	uint8_t defaultVelocity = FlashStorage::defaultVelocity;
 	LearnedMIDI midiInput;

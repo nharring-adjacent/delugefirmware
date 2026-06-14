@@ -120,3 +120,18 @@ uint32_t computeFinalValueForUnsignedMenuItem(int32_t value);
 
 int32_t computeCurrentValueForTranspose(int32_t transpose, int32_t cents);
 void computeFinalValuesForTranspose(int32_t current, int32_t* transpose, int32_t* cents);
+
+/** Rhythm scaling. The arp rhythm parameter has more presets than kMaxMenuValue
+ * (see kMaxPresetArpRhythm in modulation/arpeggiator_rhythms.h), so it needs
+ * its own scaling helpers rather than sharing the unsigned/standard menu paths.
+ *
+ * - "Standard" variants are for the synth-side UnpatchedParam pipeline that
+ *   stores values across the full INT32 range.
+ * - "Unsigned" variants are for the MIDI/CV-side rhythm field which stores a
+ *   uint32 directly on ArpeggiatorSettings (and is also what the audio engine
+ *   reads each step).
+ */
+int32_t computeCurrentValueForRhythmStandard(int32_t value);
+int32_t computeFinalValueForRhythmStandard(int32_t value);
+int32_t computeCurrentValueForRhythmUnsigned(uint32_t value);
+uint32_t computeFinalValueForRhythmUnsigned(int32_t value);

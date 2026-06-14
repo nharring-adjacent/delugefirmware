@@ -48,7 +48,11 @@
 #include "storage/wave_table/wave_table.h"
 
 #include "dsp/oscillators/basic_waves.h"
+#include "dsp/oscillators/hypersaw.h"
 #include "dsp/oscillators/oscillator.h"
+#include "dsp/oscillators/supersaw.h"
+#include "dsp/oscillators/vosim.h"
+#include "dsp/oscillators/walsh.h"
 #include "util/misc.h"
 #include <cstring>
 #include <new>
@@ -118,6 +122,20 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 	inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)] = newFromMIDIChannel;
 	noteCodeAfterArpeggiation = newNoteCodeAfterArpeggiation;
 	orderSounded = lastSoundOrder++;
+
+	// Latch automatable parameters that only take effect at note-on.
+	ParamManagerForTimeline* pm = (ParamManagerForTimeline*)modelStack->paramManager;
+	latchedLpfFormantTable = pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FORMANT_TABLE);
+	latchedHpfFormantTable = pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_HPF_FORMANT_TABLE);
+	latchedCzShape[0] = static_cast<CzShape>(
+	    (uint64_t)((int64_t)pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_CZ_SHAPE_0) + 2147483648ll)
+	        * kNumCzShapes
+	    >> 32);
+	latchedCzShape[1] = static_cast<CzShape>(
+	    (uint64_t)((int64_t)pm->getUnpatchedParamSet()->getValue(params::UNPATCHED_CZ_SHAPE_1) + 2147483648ll)
+	        * kNumCzShapes
+	    >> 32);
+
 	overrideAmplitudeEnvelopeReleaseRate = 0;
 
 	if (newNoteCodeAfterArpeggiation >= 128) {
@@ -443,10 +461,11 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 
 		uint32_t phaseIncrement;
 
-		// Sample-osc
+		// Sample-osc or Internal Bus
 		if (sound.getSynthMode() != SynthMode::FM
 		    && (source->oscType == OscType::SAMPLE || source->oscType == OscType::INPUT_L
-		        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO)) {
+		        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO
+		        || (source->oscType >= OscType::BUS_A && source->oscType <= OscType::BUS_D))) {
 
 			int32_t pitchAdjustNeutralValue;
 			if (source->oscType == OscType::SAMPLE) {
@@ -716,6 +735,9 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 		justCreated = true;
 		return true;
 	}
+	// Entry marker so a slow filter's effect on overall voice time is visible — the delta from
+	// this marker to the next "Voice::render" (or to the routine end) is total per-voice cost.
+	AudioEngine::logAction("Voice::render");
 	GeneralMemoryAllocator::get().checkStack("Voice::render");
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
@@ -992,12 +1014,24 @@ skipAutoRelease: {}
 	// Checking if filters should run now happens within the filterset
 	FilterMode lpfMode = doLPF ? sound.lpfMode : FilterMode::OFF;
 	FilterMode hpfMode = doHPF ? sound.hpfMode : FilterMode::OFF;
+
+	int32_t modulatorBusIndex = -1;
+	for (int s = 0; s < kNumSources; s++) {
+		if (sound.sources[s].oscType >= OscType::BUS_A && sound.sources[s].oscType <= OscType::BUS_D) {
+			modulatorBusIndex = util::to_underlying(sound.sources[s].oscType) - util::to_underlying(OscType::BUS_A);
+			if (s == 1)
+				break; // Prefer OSC 2 as modulator
+		}
+	}
+
 	filterGain = filterSet.setConfig(
 	    paramFinalValues[params::LOCAL_LPF_FREQ], paramFinalValues[params::LOCAL_LPF_RESONANCE], lpfMode,
-	    paramFinalValues[params::LOCAL_LPF_MORPH], paramFinalValues[params::LOCAL_HPF_FREQ],
+	    paramFinalValues[params::LOCAL_LPF_MORPH], latchedLpfFormantTable, paramFinalValues[params::LOCAL_HPF_FREQ],
 	    (paramFinalValues[params::LOCAL_HPF_RESONANCE]), // >> StorageManager::devVarA) << StorageManager::devVarA,
-	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], sound.volumeNeutralValueForUnison << 1, sound.filterRoute,
-	    false, nullptr); // Level adjustment for unison now happens *before* the filter!
+	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], latchedHpfFormantTable,
+	    sound.volumeNeutralValueForUnison << 1, sound.filterRoute, false, nullptr,
+	    unisonParts[0].sources[0].phaseIncrementStoredValue, modulatorBusIndex,
+	    paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH], sound.audioModBusIndex, sound.audioModAmount);
 
 	SynthMode synthMode = sound.getSynthMode();
 
@@ -1324,8 +1358,7 @@ skipAutoRelease: {}
 cantBeDoingOscSyncForFirstOsc:
 					// Work out pulse width, from parameter. This has no effect if we're not actually using square
 					// waves, but just do it anyway, it's a simple calculation
-					int32_t pulseWidth =
-					    (uint32_t)lshiftAndSaturate<1>(paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s]);
+					int32_t pulseWidth = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 
 					OscType oscType = sound.sources[s].oscType;
 
@@ -1334,7 +1367,7 @@ cantBeDoingOscSyncForFirstOsc:
 					    phaseIncrements[s], pulseWidth, &unisonParts[u].sources[s].oscPos, false, 0,
 					    doingOscSyncThisOscillator, oscSyncPos[u], phaseIncrements[0], sound.oscRetriggerPhase[s],
 					    sourceWaveIndexIncrements[s], sourceWaveIndexesLastTime[s],
-					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile));
+					    static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile), latchedCzShape[s]);
 
 					// Sine and triangle waves come out bigger in fixed-amplitude rendering (for arbitrary reasons), so
 					// we need to compensate
@@ -2351,6 +2384,35 @@ dontUseCache: {}
 				}
 			}
 		}
+
+		// Or internal bus
+		else if (sound.sources[s].oscType >= OscType::BUS_A && sound.sources[s].oscType <= OscType::BUS_D) {
+			int32_t busIndex = util::to_underlying(sound.sources[s].oscType) - util::to_underlying(OscType::BUS_A);
+			uint32_t previousSlot = (AudioEngine::audioBlockSequence - 1) & 3;
+			const std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES>& busBuffer =
+			    AudioEngine::internalBusses[busIndex].slots[previousSlot];
+
+			int32_t* __restrict__ oscBufferPos = oscBuffer;
+			int32_t sourceAmplitudeNow = sourceAmplitude;
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					sourceAmplitudeNow += amplitudeIncrement;
+					const StereoSample& sample = busBuffer[i];
+					*(oscBufferPos++) += multiply_32x32_rshift32(sample.l, sourceAmplitudeNow) << 4;
+					*(oscBufferPos++) += multiply_32x32_rshift32(sample.r, sourceAmplitudeNow) << 4;
+				}
+			}
+			else {
+				for (int32_t i = 0; i < numSamples; i++) {
+					sourceAmplitudeNow += amplitudeIncrement;
+					const StereoSample& sample = busBuffer[i];
+					// Mix stereo bus down to mono if rendering to mono buffer
+					int32_t monoSample = (sample.l >> 1) + (sample.r >> 1);
+					*(oscBufferPos++) += multiply_32x32_rshift32(monoSample, sourceAmplitudeNow) << 4;
+				}
+			}
+		}
 		else if (sound.sources[s].oscType == OscType::DX7) {
 			static int32_t uniBuf[DX_MAX_N] __attribute__((aligned(CACHE_LINE_SIZE)));
 			memset(uniBuf, 0, sizeof uniBuf);
@@ -2391,6 +2453,103 @@ dontUseCache: {}
 
 			// Or regular wave
 		}
+		else if (sound.sources[s].oscType == OscType::HYPERSAW) {
+			// Hypersaw is rendered directly with access to the VUPS's sawStackPhases[9] state, bypassing
+			// renderOsc (which only knows about a single phase accumulator). Spread is taken from the
+			// PHASE_WIDTH param, Density from the WAVE_INDEX value — both already wired through the standard
+			// mod matrix so envelopes/LFOs reach them for free.
+			int32_t spread = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t mix = sourceWaveIndexesLastTime[s];
+			int32_t drift = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_HYPERSAW_DRIFT);
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderHypersaw(phaseIncrement, spread, mix, drift, unisonParts[u].sources[s].sawStackPhases,
+			                    unisonParts[u].sources[s].sawStackDriftPhases, sourceAmplitude, amplitudeIncrement,
+			                    true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
+			}
+		}
+		else if (sound.sources[s].oscType == OscType::SUPERSAW) {
+			// Supersaw shares the first 7 entries of sawStackPhases but does its own per-saw stereo panning.
+			// Detune comes from the PHASE_WIDTH param, side-saw Mix from the WAVE_INDEX value —
+			// both already wired through the mod matrix.
+			int32_t detune = paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t mix = sourceWaveIndexesLastTime[s];
+
+			if (stereoBuffer && stereoUnison) {
+				// Stereo unison: render the per-saw-panned interleaved L/R into scratch, then fold
+				// in the unison pan per-channel via amplitudeL/R — same staging as the stereo-unison
+				// sample path above.
+				int32_t* renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, 2 * SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+				dsp::renderSupersaw(phaseIncrement, detune, mix, unisonParts[u].sources[s].sawStackPhases,
+				                    sourceAmplitude, amplitudeIncrement, true, true, renderBuffer, numSamples);
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i << 1], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[(i << 1) + 1], amplitudeR) << 2;
+				}
+			}
+			else {
+				// No unison pan to apply — render straight into oscBuffer (interleaved L/R when
+				// stereoBuffer is set, mono otherwise).
+				dsp::renderSupersaw(phaseIncrement, detune, mix, unisonParts[u].sources[s].sawStackPhases,
+				                    sourceAmplitude, amplitudeIncrement, true, stereoBuffer, oscBuffer, numSamples);
+			}
+		}
+		else if (sound.sources[s].oscType == OscType::VOSIM) {
+			uint32_t formantIncrement = (uint32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
+			int32_t mix = sourceWaveIndexesLastTime[s] + 1073741824;
+			int32_t decay = mix; // 0 to 2^31
+			int32_t numPulses = 6;
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderVosimStateful(unisonParts[u].sources[s].oscPos, phaseIncrement, formantIncrement, decay,
+			                         numPulses, unisonParts[u].sources[s].vosimFormantPhase,
+			                         unisonParts[u].sources[s].vosimPulseCount,
+			                         unisonParts[u].sources[s].vosimCurrentBurstAmplitude, sourceAmplitude,
+			                         amplitudeIncrement, true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
+			}
+		}
+		else if (sound.sources[s].oscType == OscType::WALSH) {
+			int32_t index = (int32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s] >> 23;
+
+			int32_t* renderBuffer = oscBuffer;
+			if (stereoBuffer) {
+				renderBuffer = spareRenderingBuffer[2];
+				memset(renderBuffer, 0, SSI_TX_BUFFER_NUM_SAMPLES * sizeof(int32_t));
+			}
+
+			dsp::renderWalsh(unisonParts[u].sources[s].oscPos, phaseIncrement, index, sourceAmplitude,
+			                 amplitudeIncrement, true, renderBuffer, numSamples);
+
+			if (stereoBuffer) {
+				for (int32_t i = 0; i < numSamples; i++) {
+					oscBuffer[(i << 1)] += multiply_32x32_rshift32(renderBuffer[i], amplitudeL) << 2;
+					oscBuffer[(i << 1) + 1] += multiply_32x32_rshift32(renderBuffer[i], amplitudeR) << 2;
+				}
+			}
+		}
 		else [[likely]] {
 			uint32_t oscSyncPosThisUnison;
 			uint32_t oscSyncPhaseIncrementsThisUnison;
@@ -2420,13 +2579,14 @@ dontUseCache: {}
 			    renderBuffer + numSamples; // TODO: we don't really want to be calculating this so early do we?
 
 			// Work out pulse width
-			uint32_t pulseWidth = (uint32_t)lshiftAndSaturate<1>(paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s]);
+			uint32_t pulseWidth = (uint32_t)paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 
 			dsp::Oscillator::renderOsc(
 			    sound.sources[s].oscType, sourceAmplitude, renderBuffer, oscBufferEnd, numSamples, phaseIncrement,
 			    pulseWidth, &unisonParts[u].sources[s].oscPos, true, amplitudeIncrement, doOscSync,
 			    oscSyncPosThisUnison, oscSyncPhaseIncrementsThisUnison, oscRetriggerPhase, waveIndexIncrement,
-			    sourceWaveIndexesLastTime[s], static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile));
+			    sourceWaveIndexesLastTime[s], static_cast<WaveTable*>(guides[s].audioFileHolder->audioFile),
+			    latchedCzShape[s]);
 
 			if (stereoBuffer) {
 				// TODO: if render buffer was typed we could use addPannedMono()

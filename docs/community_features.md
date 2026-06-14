@@ -484,6 +484,19 @@ which track to record from. The source can also be selected by pressing a clip's
 
 - ([#3794]) Added toggle in `SETTINGS > DEFAULTS > UI > USE SHARPS(#) (SHRP)` to allow users to choose which accidentals to display. When enabled in OLED mode, notes will be displayed as A# or D#, as they did prior to this change. When disabled, notes will be displayed as B♭ or E♭. In 7SEG mode, a dot is used to indicade when the note has the configured accidental. If selected, `D.` will mean D#. If not selected, `D.` will mean D♭.
 
+#### 3.37 - Internal Audio Busses & Color Bass Toolkit
+
+- ([#XXXX]) A comprehensive semi-modular sound design environment and DSP toolkit.
+    - **Internal Audio Busses**: Every track can be routed to the **Master** mix and/or four internal buses (**Bus A, B, C, D**). This allows for parallel processing and stable feedback loops with a deterministic 1-block delay (~2.9ms). Access via `MASTER > Output Bus (OBUS)`.
+    - **Bus Oscillators**: Synth tracks can use internal buses as unity-pitch oscillator sources, allowing any track to act as a polyphonic processor for another track's audio.
+    - **Spectral DSP Toolkit**:
+        - **Vocoder (`VOCODER`)**: An 8-band sidechained analysis/synthesis engine with **Spectral Warping** (`WARP`) for spectral explosion effects.
+        - **Tuned Comb & Resonator**: Precision-tuned physical modeling filters that track sequencer notes. Includes **Exciter Gating** to "strike" resonators using transients from an internal bus.
+        - **Frequency Shifter (`FRQS`)**: A Bode shifter with internal feedback for metallic textures and spectral delays.
+        - **Harmonic Prism (`PRSM`)**: An 8-stage tuned allpass cascade for spectral dispersion and shimmering crystalline tails.
+    - **Audio-Rate Modulation**: Internal buses can be patched to the **LPF Frequency** in the modulation matrix for true audio-rate filter growls and FM textures.
+    - For a detailed description, refer to the feature documentation: [Internal Audio Busses & Color Bass Toolkit Documentation]
+
 ## 4. New Features Added
 
 Here is a list of features that have been added to the firmware as a list, grouped by category:
@@ -708,6 +721,28 @@ In `KEYBOARD VIEW`, macros are available as a sidebar control.
     - In the highpass ladder filter `FM` adds filter FM. Try it with the resonance up!
 - `FILTER ROUTE` is accessible via the `SOUND` menu only and adjusts the filter order from `HPF TO LPF`, `LPF TO HPF`,
   or `PARALLEL`.
+- Three new filter models join the ladder and SVF filters in the `LPF MODE` and `HPF MODE` menus. They are
+  selected the same way and use the same third-parameter pad (the pad under `dB/OCT`):
+    - **Formant** (`FRMT`) - a vowel filter built from parallel bandpass formants. Its third parameter,
+      `VOWEL`, morphs smoothly between the presets in the active table. `FREQUENCY` shifts all the formants 
+      together; `RESONANCE` features a significantly increased range to allow for sharper, more aggressive 
+      vocal character. Available in both the LPF and HPF slots.
+      - **Vowel Table Selection:** The Formant filter now supports multiple preset tables! When the filter 
+        is set to `FRMT`, a new `TABL` parameter appears in the filter menu. You can choose between:
+        - `0`: Cardinal Vowels (U-O-A-E-I) - providing a deliberate and expressive path through vocal timbres.
+        - `1`: Fricatives (/v/, /sh/, /f/, /th/, /s/)
+        - `2`: Nasals (/n/, /m/, /oo/)
+        - `3`: Full Sweep (all 12 presets)
+      - The `TABL` parameter can be automated on the timeline, allowing you to dynamically switch 
+        between different families of vocal sounds within a single pattern.
+    - **Comb** (`COMB`) - a feedback comb filter. `FREQUENCY` sets the delay length (the comb's pitch)
+      and `RESONANCE` sets the feedback: low values gently notch the sound, high values ring like a
+      plucked string (Karplus-Strong). The third parameter, `DAMPING`, is a lowpass inside the feedback
+      loop - low for a bright comb, high for a darker, flanged tone. LPF slot only.
+    - **Phaser** (`PHSR`) - a four-stage all-pass phaser. `FREQUENCY` sweeps the notches and `RESONANCE`
+      sets the wet/dry mix (at 0 the dry signal passes through untouched). The third parameter,
+      `FEEDBACK`, adds self-resonance for deeper, more vocal notches. Available in both the LPF and HPF
+      slots.
 
 #### 4.2.2 - Stereo Chorus
 
@@ -777,6 +812,12 @@ and a comb filter. Controls are the normal rate/depth/feedback/offset.
 
 #### 4.2.10 Launch Exclusively
 - ([#3213]) A new option, 'Launch Exclusively', isolates a clip section from all other launch activity. This option is found to the left of option 'Launch non-exclusively' when selecting the section's number of repetitions. As a complement to non-exclusive sections that arm and turn off when another section is launched, exclusive sections remain independant and continue playing.
+
+#### 4.2.11 - Frequency Shifter
+- New `FREQ SHIFT` (`FRQS`) added to Mod FX. It provides bipolar frequency shifting using a 6th-order Hilbert transform. Unlike a pitch shifter, this moves all frequencies by a fixed Hz amount, resulting in metallic and inharmonic textures. `MOD RATE` sets the shift amount, and `MOD DEPTH` controls the wet/dry mix.
+
+#### 4.2.12 - Soft Clipper (Saturation)
+- A new type-independent saturation stage (`SATU`) has been added to the **Distortion** menu for both individual synth patches and global processing. It uses a high-quality anti-aliased `tanh` curve to provide warm, tube-like saturation that thickens the sound and rounds off peaks smoothly. Accessible on the second layer of the parameter grid (SHIFT + Pad above `DECI`).
 
 ### 4.3 - Instrument Clip View - General Features
 
@@ -945,6 +986,27 @@ to each individual note onset. ([#1978])
 - ([#3388]) Added `KIT ARPEGGIATOR` for `KIT` clips. This allows the user to engage an arpeggiator layer on top of the kit rows,
   which will control which rows receive note ON's and note OFF's. That means that the kit rows can have their own arpeggiators also
   enabled, which allows for unlimited possible pattern combinations. This feature is also explained in [Arpeggiator Documentation]
+- Nine new arpeggiator note modes join the `NOTE MODE` menu, inspired by classic hardware arpeggiators
+  (Oberheim Matrix-12, ARP 2600, Kurzweil K2000, Waldorf Microwave/XT):
+    - `Pendulum` (`PEND`) - an up-and-down ping-pong that never repeats the top or bottom note.
+    - `Converge` (`CONV`) - outside-in: lowest note, highest note, second-lowest, second-highest, and so on.
+    - `Diverge` (`DIVR`) - inside-out: starts from the middle note and works outward.
+    - `Thirds Up` (`3RDU`) - climbs the held notes two at a time, filling in the skipped notes on the next pass.
+    - `Thirds Down` (`3RDD`) - the same stride-by-two motion, descending.
+    - `Cascade` (`CASC`) - a multi-octave waterfall whose starting note shifts on each octave.
+    - `Octave Stack` (`STAK`) - every step plays its note together with the same note one octave up.
+    - `Chord Builder` (`BLDR`) - progressively stacks the held notes into a growing chord.
+    - `Sample & Hold` (`S&H`) - holds a randomly chosen note for several steps before picking another.
+- The arpeggiator `RHYTHM` presets have been expanded. Rhythm patterns can now be up to 16 steps long, and
+  six named groove rhythms have been added after the numeric patterns: `Gallop`, `Reverse Gallop`,
+  `Tresillo`, `Clave`, `Offbeat` and `Dotted 8th`.
+- Added `FLATTEN ARP` (`FLAT`) to the `ARPEGGIATOR > BASIC` menu (synth, MIDI and CV clips). It "bakes" the
+  arpeggiated performance into plain notes: the arpeggiator is run through the whole clip offline and every
+  note it would play is written into a brand-new clip on the same track, with the arpeggiator switched off.
+  The original clip is left untouched and the new clip is inserted right after it (`Flattened to new clip`
+  is shown on success). The clip's arpeggiator must be on and synced to the clock - flattening an arp that
+  is off, un-synced, empty, or on a kit clip is declined with a popup (`Arp is off`, `Arp must be synced`,
+  `No notes to flatten`, `Can't flatten kit clip`).
 
 #### 4.3.9 - Randomizer
 
@@ -982,6 +1044,20 @@ to each individual note onset. ([#1978])
 
 #### 4.3.14 - Save/Load Patterns
 - ([#3352]) Added ability to save / load Pattern-Files to Files. A Pattern represents all Notes of the actual Deluge Screen including Velocity, Probability, Lift, Iterance and Fill. The Patterns can be either of Type melodic Instrument (Synth, Midi, CV) or rhythmic Instrument (Kit, Drum). It's also possible to convert Midi-Files to patterns, which can then be used on the Deluge. See documentation at [Save / Load Patterns feature ] for more info.
+
+#### 4.3.15 - Chord Stamp Mode
+
+- Chord Stamp brings the Keyboard View's chord pads to the step grid. Press `SHIFT` + `KEYBOARD` to toggle
+  it - the `KEYBOARD` LED lights while it is active. The mode is remembered per clip and is not available on
+  kit clips.
+- While active, the sidebar audition column becomes eight chord-type pads: `FIFTH`, `SUS2`, `MINOR`,
+  `MAJOR`, `SUS4`, `MINOR7`, `DOMINANT7` and `MAJOR7`. Hold a step pad in the main grid - that sets the
+  chord's root note, position and length - then tap a sidebar chord pad to stamp in the rest of the chord.
+  Any note rows the chord needs are created automatically.
+- Tapping a chord pad again pins it as the default so you can keep stamping that chord; the sidebar pads
+  light to show the active and pinned selections.
+- The two-press length-edit gesture extends the whole stamped chord across all of its rows at once, so
+  chord sustains can be drawn in a single motion. Each chord stamp is a single undo step.
 
 ### 4.4 - Instrument Clip View - Synth/MIDI/CV Clip Features
 
@@ -1103,6 +1179,13 @@ to each individual note onset. ([#1978])
 - This keyboard highlights incoming MIDI notes.
 - You can set this keyboard by default in `MENU -> DEFAULTS -> UI -> KEYBOARD -> LAYOUT -> PIAN`
 
+#### 4.4.1.9 - Display Processor Keyboard Layout
+
+- Provides a dynamic, full-screen tactile visualizer for 'Color Bass' processors (OTT, Vocoder, Prism, Tuned Comb, Resonator, and Frequency Shifter).
+- **Context-Aware**: This layout is only available when the active track (Synth or Audio) is using one of the supported processor effects (e.g., its `PROCESSOR` menu is set to `MULTIBAND COMP`, `VOCODER`, `PRISM`, etc.).
+- **How to Access**: While on a supported track, press and hold `KEYBOARD` + turn `SELECT` to cycle through layouts to find the `PROCESSOR` (`PROC`) keyboard layout.
+- **Visuals & Tactile Control**: The pad matrix transforms to display high-framerate (~33fps) real-time spectral analyzers, envelope followers, or waveform visualizers specific to the chosen processor. Sliding your finger across the X and Y axes acts as tactile faders, directly controlling macro parameters like thresholds, morph, and resonance.
+
 #### 4.4.2 - Scales
 
 - ([#991]) Added new scales for instrument clips.
@@ -1198,6 +1281,35 @@ as an oscillator type within the subtractive engine, so it can be combined with 
   (and also base note for drums) that will be sent at the same time as the sound triggers.
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
+
+#### 4.5.11 - New Oscillator Types
+
+- Four new oscillator types are available in the oscillator `TYPE` menu, alongside the existing waveforms
+  and the DX7 type. They run inside the subtractive engine, so each can be filtered, modulated and layered
+  with the second oscillator like any other waveform, and their parameters are patchable and automatable.
+    - **Phase distortion** (`PD`) - a Casio CZ-style phase-distortion oscillator. A `CZ SHAPE` (`SHPE`)
+      sub-menu picks one of seven shapes - `Saw`, `Square`, `Pulse`, `Sine-pulse`, `Reso saw`, `Reso tri`,
+      `Reso trap` - and the oscillator's `PULSE WIDTH` sets the distortion amount, sweeping from a pure
+      sine up to bright, resonant timbres.
+    - **Wavefolder** (`Wavefolder`) - a West-Coast-style wavefolding oscillator. `PULSE WIDTH` sets the
+      fold amount (0 = pure sine; higher folds the wave back on itself for a richer spectrum) and
+      `WAVE POSITION` adds a DC offset for asymmetric folding and extra even harmonics. It rewards
+      modulating the fold amount.
+    - **Hypersaw** (`HSAW`) - a band-limited nine-saw stack inspired by the Access Virus style.
+      `PULSE WIDTH` sets the detune spread of the stack; `Wave-index` sets density. **Enhanced with analog drift**:
+      a new `DRIFT` (`DRFT`) parameter applies independent, slow-moving frequency deviations to each saw, 
+      simulating analog instability and thickening the sound. Accessible on the second layer of the parameter grid (SHIFT + Pad above `CRUSH`).
+    - **Supersaw** (`SSAW`) - a band-limited seven-saw stack inspired by the Roland style.
+      `PULSE WIDTH` sets the per-saw detune; `Wave-index` sets side mix, moving from the lone centre
+      saw toward the full six-side-saw stack while keeping the centre saw present.
+    - **VOSIM** (`VOSM`) - a formant oscillator based on Kaegi & Tempelaars' Sin² pulse synthesis.
+      `PULSE WIDTH` sets the **Formant** frequency; `Wave-index` sets the **Pulse/Decay** behavior, 
+      controlling the number of pulses and their exponential attenuation.
+    - **Walsh** (`WLSH`) - an additive oscillator based on Walsh functions (sequency-ordered).
+      `PULSE WIDTH` sets the **Walsh Index** (harmonic complexity). **Enhanced with anti-aliasing**: 
+      the index is dynamically capped based on fundamental frequency to prevent metallic ghost-pitches 
+      and stay below the Nyquist limit.
+  - Both saw stacks and the Walsh oscillator are anti-aliased, so they stay clean even at high pitch.
 
 ### 4.6 - Instrument Clip View - Kit Clip Features
 
@@ -1740,5 +1852,7 @@ different firmware
 [Chord Keyboard Documentation]: features/chord_keyboard.md
 
 [Note / Note Row Editor Documentation]: features/note_noterow_editor.md
+
+[Internal Audio Busses & Color Bass Toolkit Documentation]: features/internal_busses_color_bass.md
 
 [Save / Load Patterns feature ]: features/save_load_patterns.md

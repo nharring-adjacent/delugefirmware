@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "util/fixedpoint.h"
 #include "util/functions.h"
 
 struct StereoSample {
@@ -44,6 +45,12 @@ struct StereoSample {
 	[[gnu::always_inline]] void addStereo(q31_t sampleValueL, q31_t sampleValueR) {
 		l += sampleValueL;
 		r += sampleValueR;
+	}
+
+	[[gnu::always_inline]] void addStereo(q31_t sampleValueL, q31_t sampleValueR, int32_t amplitudeL,
+	                                      int32_t amplitudeR) {
+		l += q31_mult(sampleValueL, amplitudeL);
+		r += q31_mult(sampleValueR, amplitudeR);
 	}
 
 	[[gnu::always_inline]] constexpr StereoSample operator+(const StereoSample& rhs) const {

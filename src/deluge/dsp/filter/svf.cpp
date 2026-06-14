@@ -15,9 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/filter/svf.h"
+#include "processing/engines/audio_engine.h"
 
 namespace deluge::dsp::filter {
 [[gnu::hot]] void SVFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrememt) {
+	AudioEngine::logAction("Filter:SVF-mono");
 	q31_t* currentSample = startSample;
 	do {
 		q31_t outs = doSVF(*currentSample, l);
@@ -27,6 +29,7 @@ namespace deluge::dsp::filter {
 	} while (currentSample < endSample);
 }
 [[gnu::hot]] void SVFilter::doFilterStereo(q31_t* startSample, q31_t* endSample) {
+	AudioEngine::logAction("Filter:SVF-stereo");
 	q31_t* currentSample = startSample;
 	do {
 		q31_t outs = doSVF(*currentSample, l);
@@ -38,7 +41,9 @@ namespace deluge::dsp::filter {
 	} while (currentSample < endSample);
 }
 
-q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain) {
+q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain, uint32_t pitch,
+                          int32_t modulatorBusIndex, int32_t release, int32_t audioModBusIndex,
+                          int32_t audioModAmount) {
 	curveFrequency(freq);
 	// multiply by 1.25 to loosely correct for equivalency to ladders
 	// Caused by the actual svf cutoff being sin inverse of this fc

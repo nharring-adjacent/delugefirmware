@@ -241,6 +241,15 @@ public:
 	uint32_t gatePos = 0;
 	uint8_t lastVelocity = 0;
 
+	// When true, noteOn() only mutates the held-note set and never fires an immediate
+	// switchNoteOn(). Used by the offline "flatten arp to notes" bake (arp_flatten.cpp),
+	// which drives stepping purely through doTickForward() with playback stopped.
+	bool bakeMode = false;
+
+	// Ratchet state accessors, for the flatten-arp bake.
+	[[nodiscard]] bool isRatchetActive() const { return isRatcheting; }
+	[[nodiscard]] uint32_t getRatchetNotesCount() const { return ratchetNotesCount; }
+
 protected:
 	void calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
@@ -314,6 +323,16 @@ protected:
 
 	// Glide state
 	bool glideOnNextNoteOff = false;
+
+	// State for new note modes that need it.
+	// chordBuildStep: number of notes currently in the CHORD_BUILDER chord (0..numActiveNotes-1).
+	// sampleHoldRemaining: remaining steps to hold the current random sample (ARP 2600 S&H).
+	uint8_t chordBuildStep = 0;
+	uint8_t sampleHoldRemaining = 0;
+	// kSampleHoldStepsPerHold is the fixed hold length for SAMPLE_HOLD. Exposing it as a
+	// user parameter is a worthwhile follow-up but would require new settings/menu/automation
+	// plumbing; until then four steps gives a recognisably S&H feel without sounding stuck.
+	static constexpr uint8_t kSampleHoldStepsPerHold = 4;
 
 	// Calculated randomizer values
 	bool isPlayNoteForCurrentStep = true;

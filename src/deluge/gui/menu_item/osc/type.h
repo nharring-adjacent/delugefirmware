@@ -41,17 +41,30 @@ public:
 
 	void readCurrentValue() override {
 		int32_t rawVal = static_cast<int32_t>(soundEditor.currentSound->sources[sourceId_].oscType);
-		if (!mayUseDx() && rawVal > static_cast<int32_t>(OscType::DX7)) {
+		if (!mayUseDx() && rawVal >= static_cast<int32_t>(OscType::DX7)) {
 			rawVal -= 1;
+		}
+		// Account for input condensing if not plugged in
+		if (!(AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn)
+		    && rawVal > static_cast<int32_t>(OscType::INPUT_L)) {
+			rawVal -= 2;
 		}
 		setValue(rawVal);
 	}
 	void writeCurrentValue() override {
 		OscType oldValue = soundEditor.currentSound->sources[sourceId_].oscType;
-		auto newValue = getValue<OscType>();
-		if (!mayUseDx() && static_cast<int32_t>(newValue) >= static_cast<int32_t>(OscType::DX7)) {
-			newValue = static_cast<OscType>(static_cast<int32_t>(newValue) + 1);
+		int32_t val = getValue();
+
+		// Un-condense inputs if needed
+		if (!(AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn)
+		    && val > static_cast<int32_t>(OscType::INPUT_L)) {
+			val += 2;
 		}
+
+		if (!mayUseDx() && val >= static_cast<int32_t>(OscType::DX7)) {
+			val += 1;
+		}
+		OscType newValue = static_cast<OscType>(val);
 
 		const auto needs_unassignment = {
 		    OscType::INPUT_L,
@@ -59,6 +72,10 @@ public:
 		    OscType::INPUT_STEREO,
 		    OscType::SAMPLE,
 		    OscType::DX7,
+		    OscType::BUS_A,
+		    OscType::BUS_B,
+		    OscType::BUS_C,
+		    OscType::BUS_D,
 
 		    // Haven't actually really determined if this needs to be here - maybe not?
 		    OscType::WAVETABLE,
@@ -81,19 +98,25 @@ public:
 		(void)optType;
 		using enum l10n::String;
 		deluge::vector options = {
-		    l10n::getView(STRING_FOR_SINE),          //<
-		    l10n::getView(STRING_FOR_TRIANGLE),      //<
-		    l10n::getView(STRING_FOR_SQUARE),        //<
-		    l10n::getView(STRING_FOR_ANALOG_SQUARE), //<
-		    l10n::getView(STRING_FOR_SAW),           //<
-		    l10n::getView(STRING_FOR_ANALOG_SAW),    //<
-		    l10n::getView(STRING_FOR_WAVETABLE),     //<
+		    l10n::getView(STRING_FOR_SINE),             //<
+		    l10n::getView(STRING_FOR_TRIANGLE),         //<
+		    l10n::getView(STRING_FOR_SQUARE),           //<
+		    l10n::getView(STRING_FOR_ANALOG_SQUARE),    //<
+		    l10n::getView(STRING_FOR_SAW),              //<
+		    l10n::getView(STRING_FOR_ANALOG_SAW),       //<
+		    l10n::getView(STRING_FOR_PHASE_DISTORTION), //<
+		    l10n::getView(STRING_FOR_WAVEFOLDER),       //<
+		    l10n::getView(STRING_FOR_WAVETABLE),        //<
 		};
 
 		if (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD) {
 			return options;
 		}
 
+		options.emplace_back(l10n::getView(STRING_FOR_HYPERSAW));
+		options.emplace_back(l10n::getView(STRING_FOR_SUPERSAW));
+		options.emplace_back(l10n::getView(STRING_FOR_VOSIM));
+		options.emplace_back(l10n::getView(STRING_FOR_WALSH));
 		options.emplace_back(l10n::getView(STRING_FOR_SAMPLE));
 
 		if (mayUseDx()) {
@@ -108,6 +131,11 @@ public:
 		else {
 			options.emplace_back(l10n::getView(STRING_FOR_INPUT));
 		}
+
+		options.emplace_back(l10n::getView(STRING_FOR_PATCH_SOURCE_BUS_A));
+		options.emplace_back(l10n::getView(STRING_FOR_PATCH_SOURCE_BUS_B));
+		options.emplace_back(l10n::getView(STRING_FOR_PATCH_SOURCE_BUS_C));
+		options.emplace_back(l10n::getView(STRING_FOR_PATCH_SOURCE_BUS_D));
 
 		return options;
 	}
@@ -147,6 +175,8 @@ public:
 				return OLED::squareIcon;
 			case OscType::SAW:
 			case OscType::ANALOG_SAW_2:
+			case OscType::HYPERSAW:
+			case OscType::SUPERSAW:
 				return OLED::sawIcon;
 			case OscType::SAMPLE:
 				return OLED::sampleIcon;
@@ -154,8 +184,19 @@ public:
 			case OscType::INPUT_L:
 			case OscType::INPUT_R:
 				return AudioEngine::lineInPluggedIn ? OLED::inputIcon : OLED::micIcon;
+			case OscType::BUS_A:
+			case OscType::BUS_B:
+			case OscType::BUS_C:
+			case OscType::BUS_D:
+				return OLED::inputIcon;
 			case OscType::WAVETABLE:
 				return OLED::wavetableIcon;
+			case OscType::VOSIM:
+			case OscType::PHASE_DISTORTION:
+			case OscType::WAVEFOLDER:
+				return OLED::sineIcon;
+			case OscType::WALSH:
+				return OLED::squareIcon;
 			default:
 				return OLED::sineIcon;
 			}

@@ -176,7 +176,8 @@ void InstrumentClipView::displayOrLanguageChanged() {
 }
 
 void InstrumentClipView::setLedStates() {
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+	// In InstrumentClipView the KEYBOARD LED doubles as the chord-stamp-mode indicator: lit when chord-stamp is on.
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD, getCurrentInstrumentClip()->chordStampMode);
 	InstrumentClipMinder::setLedStates();
 }
 
@@ -249,6 +250,166 @@ ActionResult InstrumentClipView::commandExitScaleMode() {
 	return ActionResult::DEALT_WITH;
 }
 
+ActionResult InstrumentClipView::commandToggleChordStampMode() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	// Chord-stamp is meaningless on Kit clips (rows are independent drums, not pitches).
+	if (clip->output->type == OutputType::KIT) {
+		display->displayPopup("CANT");
+		return ActionResult::DEALT_WITH;
+	}
+	clip->chordStampMode = !clip->chordStampMode;
+	if (!clip->chordStampMode) {
+		activeChordStampSelection = deluge::gui::ui::keyboard::controls::NO_CHORD;
+		defaultChordStampSelection = deluge::gui::ui::keyboard::controls::NO_CHORD;
+		chordStampPadHeld = 0xff;
+	}
+	display->displayPopup(clip->chordStampMode ? "CHRD" : "OFF");
+	setLedStates();
+	uiNeedsRendering(this);
+	return ActionResult::DEALT_WITH;
+}
+
+bool InstrumentClipView::chordStampPadAction(int32_t yDisplay, int32_t velocity) {
+	using namespace deluge::gui::ui::keyboard::controls;
+
+	// 8 sidebar pads (y = 0..7) map to ChordModeChord 1..8: FIFTH, SUS2, MINOR, MAJOR, SUS4, MINOR7, DOMINANT7, MAJOR7.
+	// (NO_CHORD = 0 is the inert default state, not a pad.)
+	ChordModeChord padChord = static_cast<ChordModeChord>(yDisplay + 1);
+	if (padChord <= NO_CHORD || padChord >= CHORD_MODE_CHORD_MAX) {
+		return false;
+	}
+
+	if (velocity) {
+		activeChordStampSelection = padChord;
+		chordStampPadHeld = yDisplay;
+		display->displayPopup(deluge::l10n::get(chordNames[activeChordStampSelection]));
+		// If a main-grid step pad is currently held, stamp now.
+		if (numEditPadPresses) {
+			stampChordOnHeldNotes(padChord);
+		}
+	}
+	else {
+		// Release. If the user never held a grid pad during this press, treat the gesture as a default-pin toggle
+		// (mirrors ChordColumn behavior: tapping the same pad again clears the pin).
+		if (chordStampPadHeld == yDisplay) {
+			chordStampPadHeld = 0xff;
+		}
+		// Revert active to the (possibly NO_CHORD) default.
+		activeChordStampSelection = defaultChordStampSelection;
+	}
+
+	uiNeedsRendering(this, 0, 1 << yDisplay);
+	return true;
+}
+
+int32_t InstrumentClipView::stampChordOnHeldNotes(deluge::gui::ui::keyboard::controls::ChordModeChord chord) {
+	using namespace deluge::gui::ui::keyboard::controls;
+
+	if (chord <= NO_CHORD || chord >= CHORD_MODE_CHORD_MAX) {
+		return 0;
+	}
+
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip->output->type == OutputType::KIT) {
+		return 0;
+	}
+
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+
+	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+
+	int32_t stamped = 0;
+	uint32_t rowsToReRender = 0;
+
+	const uint8_t voiceCount = chordTypeNoteCount[chord];
+
+	for (int32_t pressIdx = 0; pressIdx < kEditPadPressBufferSize; pressIdx++) {
+		EditPadPress& press = editPadPresses[pressIdx];
+		if (!press.isActive) {
+			continue;
+		}
+
+		int32_t rootNote = clip->getYNoteFromYDisplay(press.yDisplay, currentSong);
+		uint32_t squareStart = press.intendedPos;
+		int32_t length = press.intendedLength;
+		uint8_t velocity = press.intendedVelocity;
+
+		// Iterate chord voicing intervals; skip index 0 (the root — already placed by the original grid press).
+		for (uint8_t v = 1; v < voiceCount; v++) {
+			uint8_t offset = chordTypeSemitoneOffsets[chord][v];
+			if (offset == 0) {
+				continue;
+			}
+
+			int32_t targetYNote = rootNote + offset;
+			if (targetYNote < 0 || targetYNote > 127) {
+				continue;
+			}
+
+			ModelStackWithNoteRow* mswnr = clip->getOrCreateNoteRowForYNote(targetYNote, modelStack, action, nullptr);
+			NoteRow* targetRow = mswnr->getNoteRowAllowNull();
+			if (!targetRow) {
+				continue;
+			}
+
+			int32_t result = targetRow->attemptNoteAdd(squareStart, length, velocity, press.intendedProbability,
+			                                           press.intendedIterance, press.intendedFill, mswnr, action);
+			if (result > 0) {
+				stamped++;
+				// If wrap-editing, mirror the note across screens like the normal grid press does.
+				if (clip->wrapEditing) {
+					targetRow->addCorrespondingNotes(squareStart, length, velocity, mswnr, clip->allowNoteTails(mswnr),
+					                                 action);
+				}
+			}
+		}
+
+		rowsToReRender = 0xFFFFFFFF; // chord may have added rows off-screen too; redraw everything
+	}
+
+	if (stamped) {
+		uiNeedsRendering(this, rowsToReRender, 0);
+	}
+	return stamped;
+}
+
+void InstrumentClipView::replayClearAreaOnChordRows(uint8_t rootYDisplay, int32_t areaStart, int32_t areaWidth,
+                                                    bool actuallyExtendNoteAtStartOfArea, Action* action,
+                                                    ModelStackWithTimelineCounter* modelStack) {
+	using namespace deluge::gui::ui::keyboard::controls;
+
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!clip->chordStampMode || clip->output->type == OutputType::KIT || activeChordStampSelection == NO_CHORD
+	    || activeChordStampSelection >= CHORD_MODE_CHORD_MAX) {
+		return;
+	}
+
+	int32_t rootYNote = clip->getYNoteFromYDisplay(rootYDisplay, currentSong);
+	const uint8_t voiceCount = chordTypeNoteCount[activeChordStampSelection];
+	uint32_t wrapEditLevel = clip->getWrapEditLevel();
+
+	for (uint8_t v = 1; v < voiceCount; v++) {
+		uint8_t offset = chordTypeSemitoneOffsets[activeChordStampSelection][v];
+		if (offset == 0) {
+			continue;
+		}
+		int32_t targetYNote = rootYNote + offset;
+		if (targetYNote < 0 || targetYNote > 127) {
+			continue;
+		}
+		// Length extension shouldn't auto-create new rows — if the chord row doesn't exist there's nothing to extend.
+		ModelStackWithNoteRow* mswnr = clip->getNoteRowForYNote(targetYNote, modelStack);
+		NoteRow* chordRow = mswnr->getNoteRowAllowNull();
+		if (!chordRow) {
+			continue;
+		}
+		chordRow->clearArea(areaStart, areaWidth, mswnr, action, wrapEditLevel, actuallyExtendNoteAtStartOfArea);
+	}
+
+	uiNeedsRendering(this, 0xFFFFFFFF, 0);
+}
+
 ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
 
@@ -306,6 +467,10 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 		if (on && currentUIMode == UI_MODE_NONE) {
 			if (inCardRoutine) {
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+			}
+
+			if (Buttons::isShiftButtonPressed()) {
+				return commandToggleChordStampMode();
 			}
 
 			changeRootUI(&keyboardScreen);
@@ -1974,6 +2139,15 @@ possiblyAuditionPad:
 				}
 			}
 
+			// Chord-stamp mode hijacks the audition column on melodic clips.
+			// Sidebar pad becomes a chord-type picker; while a main-grid step pad is held it also stamps the chord.
+			else if (getCurrentInstrumentClip()->chordStampMode && getCurrentOutputType() != OutputType::KIT
+			         && (!velocity || isUIModeWithinRange(auditionPadActionUIModes))) {
+				if (chordStampPadAction(y, velocity)) {
+					return ActionResult::DEALT_WITH;
+				}
+			}
+
 			// Actual basic audition pad press:
 			else if (!velocity || isUIModeWithinRange(auditionPadActionUIModes)) {
 				return auditionPadAction(velocity, y, Buttons::isShiftButtonPressed());
@@ -2385,6 +2559,10 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 				noteRow->clearArea(areaStart, areaWidth, modelStackWithNoteRow, action, clip->getWrapEditLevel(),
 				                   actuallyExtendNoteAtStartOfArea);
 
+				// If chord-stamp mode is on and a chord is armed, mirror this length edit to the chord-interval rows.
+				replayClearAreaOnChordRows(yDisplay, areaStart, areaWidth, actuallyExtendNoteAtStartOfArea, action,
+				                           modelStack);
+
 				if (!editPadPresses[i].isBlurredSquare) {
 					editPadPresses[i].intendedLength = newLength;
 				}
@@ -2561,6 +2739,13 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 							if (error != Error::NONE) {
 								display->displayError(Error::INSUFFICIENT_RAM);
 							}
+						}
+
+						// Chord-stamp mode: if a sidebar chord pad is currently selected, stamp the chord's
+						// remaining intervals at this same position (the root was just placed by this grid press).
+						if (clip->chordStampMode && instrument->type != OutputType::KIT
+						    && activeChordStampSelection != deluge::gui::ui::keyboard::controls::NO_CHORD) {
+							stampChordOnHeldNotes(activeChordStampSelection);
 						}
 					}
 
@@ -5842,16 +6027,22 @@ bool InstrumentClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayW
 
 	int32_t macroColumn = kDisplayWidth;
 	bool armed = false;
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	bool useChordStampSidebar = clip->chordStampMode && clip->output->type != OutputType::KIT;
 	for (int32_t i = 0; i < kDisplayHeight; i++) {
 		if (whichRows & (1 << i)) {
 			if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
 				armed |= view.renderMacros(macroColumn, i, -1, image, occupancyMask);
 			}
 			else {
-				drawMuteSquare(getCurrentInstrumentClip()->getNoteRowOnScreen(i, currentSong), image[i],
-				               occupancyMask[i]);
+				drawMuteSquare(clip->getNoteRowOnScreen(i, currentSong), image[i], occupancyMask[i]);
 			}
-			drawAuditionSquare(i, image[i]);
+			if (useChordStampSidebar) {
+				drawChordStampSidebarSquare(i, image[i]);
+			}
+			else {
+				drawAuditionSquare(i, image[i]);
+			}
 		}
 	}
 	if (armed) {
@@ -5859,6 +6050,20 @@ bool InstrumentClipView::renderSidebar(uint32_t whichRows, RGB image[][kDisplayW
 	}
 
 	return true;
+}
+
+void InstrumentClipView::drawChordStampSidebarSquare(uint8_t yDisplay, RGB thisImage[]) {
+	using namespace deluge::gui::ui::keyboard::controls;
+	RGB& thisColour = thisImage[kDisplayWidth + 1];
+
+	// Map yDisplay 0..7 -> chord 1..8.
+	ChordModeChord padChord = static_cast<ChordModeChord>(yDisplay + 1);
+	bool isActive = (padChord == activeChordStampSelection && padChord != NO_CHORD);
+	bool isDefault = (padChord == defaultChordStampSelection && padChord != NO_CHORD);
+	// Green palette, mirroring ChordColumn::renderColumn: brighter when selected.
+	uint8_t base = isActive ? 0xff : 0x7f;
+	uint8_t other = isActive ? 0xf0 : (isDefault ? 0x40 : 0);
+	thisColour = {other, base, other};
 }
 
 void InstrumentClipView::drawMuteSquare(NoteRow* thisNoteRow, RGB thisImage[], uint8_t thisOccupancyMask[]) {

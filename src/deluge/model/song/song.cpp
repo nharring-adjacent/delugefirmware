@@ -2458,6 +2458,9 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
 	AudioEngine::logAction("Start output render");
+	uint8_t dirtyDests = 0;
+	uint32_t currentSlot = AudioEngine::audioBlockSequence & 3;
+
 	for (Output* output = firstOutput; output; output = output->next) {
 		if (!output->inValidState) {
 			continue;
@@ -2467,8 +2470,43 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
 		ENTER_CRITICAL_SECTION();
 		if (output->shouldRenderInSong()) {
-			output->renderOutput(modelStack, outputBuffer, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
+			uint8_t dests = output->destinations;
+			std::span<StereoSample> targetBuffer = {AudioEngine::trackRenderMemory.data(), outputBuffer.size()};
+			memset(targetBuffer.data(), 0, targetBuffer.size_bytes());
+
+			output->renderOutput(modelStack, targetBuffer, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
 			                     !isClipActiveNow, isClipActiveNow);
+
+			if (dests != 0) {
+				StereoSample* __restrict__ master = outputBuffer.data();
+				StereoSample* __restrict__ busA = AudioEngine::internalBusses[0].slots[currentSlot].data();
+				StereoSample* __restrict__ busB = AudioEngine::internalBusses[1].slots[currentSlot].data();
+				StereoSample* __restrict__ busC = AudioEngine::internalBusses[2].slots[currentSlot].data();
+				StereoSample* __restrict__ busD = AudioEngine::internalBusses[3].slots[currentSlot].data();
+				StereoSample* __restrict__ src = targetBuffer.data();
+				size_t numSamples = outputBuffer.size();
+
+				q31_t gM = output->sendLevels[0];
+				q31_t gA = output->sendLevels[1];
+				q31_t gB = output->sendLevels[2];
+				q31_t gC = output->sendLevels[3];
+				q31_t gD = output->sendLevels[4];
+
+				for (size_t i = 0; i < numSamples; ++i) {
+					StereoSample s = src[i];
+					if (dests & Output::MASTER)
+						master[i].addStereo(s.l, s.r, gM, gM);
+					if (dests & Output::BUS_A)
+						busA[i].addStereo(s.l, s.r, gA, gA);
+					if (dests & Output::BUS_B)
+						busB[i].addStereo(s.l, s.r, gB, gB);
+					if (dests & Output::BUS_C)
+						busC[i].addStereo(s.l, s.r, gC, gC);
+					if (dests & Output::BUS_D)
+						busD[i].addStereo(s.l, s.r, gD, gD);
+				}
+			}
+			dirtyDests |= dests;
 		}
 		EXIT_CRITICAL_SECTION();
 #if DO_AUDIO_LOG
@@ -4731,6 +4769,20 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
+
+	// Same re-entrancy posture as View::navigateThroughPresetsForInstrumentClip: today the
+	// cooperative scheduler + sdRoutineLock already serialise this path, but the function calls
+	// loadInstrumentPresetUI.doPresetNavigation which touches process-wide singletons. Make the
+	// protection explicit so future yields can't get us into nested mutation.
+	static bool alreadyNavigating = false;
+	if (alreadyNavigating) {
+		return output;
+	}
+	alreadyNavigating = true;
+	struct NavGuard {
+		bool& flag;
+		~NavGuard() { flag = false; }
+	} navGuard{alreadyNavigating};
 
 	actionLogger.deleteAllLogs();
 

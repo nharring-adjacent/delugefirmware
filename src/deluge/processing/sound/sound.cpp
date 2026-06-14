@@ -136,6 +136,7 @@ void Sound::initParams(ParamManager* paramManager) {
 	unpatchedParams->kind = params::Kind::UNPATCHED_SOUND;
 
 	unpatchedParams->params[params::UNPATCHED_PORTAMENTO].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_HYPERSAW_DRIFT].setCurrentValueBasicForSetup(-2147483648);
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_VOLUME].setCurrentValueBasicForSetup(0);
@@ -448,6 +449,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				sources[0].oscType = stringToOscType(reader.readTagOrAttributeValue());
 				reader.exitTag("type");
 			}
+			else if (!strcmp(tagName, "czShape")) {
+				sources[0].czShape = stringToCzShape(reader.readTagOrAttributeValue());
+				reader.exitTag("czShape");
+			}
 			else if (!strcmp(tagName, "volume")) {
 				ENSURE_PARAM_MANAGER_EXISTS
 				patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_OSC_A_VOLUME,
@@ -482,6 +487,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			if (!strcmp(tagName, "type")) {
 				sources[1].oscType = stringToOscType(reader.readTagOrAttributeValue());
 				reader.exitTag("type");
+			}
+			else if (!strcmp(tagName, "czShape")) {
+				sources[1].czShape = stringToCzShape(reader.readTagOrAttributeValue());
+				reader.exitTag("czShape");
 			}
 			else if (!strcmp(tagName, "volume")) {
 				ENSURE_PARAM_MANAGER_EXISTS
@@ -2359,9 +2368,9 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 	}
 }
 
-void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
-                   int32_t sideChainHitPending, int32_t reverbAmountAdjust, bool shouldLimitDelayFeedback,
-                   int32_t pitchAdjust, SampleRecorder* recorder) {
+void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> targetBuffer,
+                   int32_t* reverbBuffer, int32_t sideChainHitPending, int32_t reverbAmountAdjust,
+                   bool shouldLimitDelayFeedback, int32_t pitchAdjust, SampleRecorder* recorder) {
 
 	if (skippingRendering) {
 		compressor.gainReduction = 0;
@@ -2380,7 +2389,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// already cause a resync. Maybe tempo changes do too? If so, this could be part of
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		globalSourceValues[patchSourceLFOGlobalUnderlying] = globalLFO1.render(
-		    output.size(), lfoConfig[LFO1_ID], getGlobalLFOPhaseIncrement(LFO1_ID, params::GLOBAL_LFO_FREQ_1));
+		    targetBuffer.size(), lfoConfig[LFO1_ID], getGlobalLFOPhaseIncrement(LFO1_ID, params::GLOBAL_LFO_FREQ_1));
 		uint32_t anyChange = (old != globalSourceValues[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged |= anyChange << patchSourceLFOGlobalUnderlying;
 	}
@@ -2393,14 +2402,14 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// already cause a resync. Maybe tempo changes do too? If so, this could be part of
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		globalSourceValues[patchSourceLFOGlobalUnderlying] = globalLFO3.render(
-		    output.size(), lfoConfig[LFO3_ID], getGlobalLFOPhaseIncrement(LFO3_ID, params::GLOBAL_LFO_FREQ_2));
+		    targetBuffer.size(), lfoConfig[LFO3_ID], getGlobalLFOPhaseIncrement(LFO3_ID, params::GLOBAL_LFO_FREQ_2));
 		uint32_t anyChange = (old != globalSourceValues[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged |= anyChange << patchSourceLFOGlobalUnderlying;
 	}
 
 	for (int s = 0; s < kNumSources; s++) {
 		if (sources[s].oscType == OscType::DX7 and sources[s].dxPatch) {
-			sources[s].dxPatch->computeLfo(output.size());
+			sources[s].dxPatch->computeLfo(targetBuffer.size());
 		}
 	}
 
@@ -2414,9 +2423,45 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 		int32_t old = globalSourceValues[patchSourceSidechainUnderlying];
 		globalSourceValues[patchSourceSidechainUnderlying] = sidechain.render(
-		    output.size(), paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SIDECHAIN_SHAPE));
+		    targetBuffer.size(), paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SIDECHAIN_SHAPE));
 		uint32_t anyChange = (old != globalSourceValues[patchSourceSidechainUnderlying]);
 		sourcesChanged |= anyChange << patchSourceSidechainUnderlying;
+	}
+
+	// Sample Buses as modulation sources
+	for (int i = 0; i < 4; i++) {
+		PatchSource busSource = static_cast<PatchSource>(util::to_underlying(PatchSource::BUS_A) + i);
+		if (paramManager->getPatchCableSet()->isSourcePatchedToSomething(busSource)) {
+			const auto busSourceUnderlying = util::to_underlying(busSource);
+			int32_t old = globalSourceValues[busSourceUnderlying];
+
+			globalSourceValues[busSourceUnderlying] = AudioEngine::internalBusPeaks[i];
+			uint32_t anyChange = (old != globalSourceValues[busSourceUnderlying]);
+			sourcesChanged |= anyChange << busSourceUnderlying;
+		}
+	}
+
+	// Find audio-rate bus modulation for LPF cutoff
+	int32_t audioModBusIndex = -1;
+	int32_t audioModAmount = 0;
+	{
+		auto* patchCableSet = paramManager->getPatchCableSet();
+		auto* dest = patchCableSet->getDestinationForParam(params::LOCAL_LPF_FREQ);
+		if (dest) {
+			for (int i = 0; i < 4; i++) {
+				PatchSource busSource = static_cast<PatchSource>(util::to_underlying(PatchSource::BUS_A) + i);
+				if (dest->sources & (1 << util::to_underlying(busSource))) {
+					audioModBusIndex = i;
+					for (int c = dest->firstCable; c < dest->endCable; c++) {
+						if (patchCableSet->patchCables[c].from == busSource) {
+							audioModAmount = patchCableSet->patchCables[c].param.currentValue;
+							break;
+						}
+					}
+					break;
+				}
+			}
+		}
 	}
 
 	// Perform the actual patching
@@ -2447,7 +2492,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		uint32_t phaseIncrement =
 		    arpSettings->getPhaseIncrement(paramFinalValues[params::GLOBAL_ARP_RATE - params::FIRST_GLOBAL]);
 
-		getArp()->render(arpSettings, &instruction, output.size(), gateThreshold, phaseIncrement);
+		getArp()->render(arpSettings, &instruction, targetBuffer.size(), gateThreshold, phaseIncrement);
 	}
 	else {
 		getArp()->handlePendingNotes(arpSettings, &instruction);
@@ -2487,13 +2532,13 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Render each voice into a local buffer here
 	bool voice_rendered_in_stereo = renderingVoicesInStereo(modelStackWithSoundFlags);
 
-	// FIXME(@stellar-aria): if we have simulataneous sounds rendering, they'll overwrite
-	// each other in this buffer. It probably should be object or thread-local
-	alignas(CACHE_LINE_SIZE) static q31_t sound_memory[SSI_TX_BUFFER_NUM_SAMPLES * 2];
-	memset(sound_memory, 0, output.size() * sizeof(q31_t) * (voice_rendered_in_stereo ? 2 : 1));
+	// Shared per-Sound voice-mix scratch owned by AudioEngine. Only valid for the duration of
+	// this render() call; Sounds are rendered serially within one AudioEngine::routine() window.
+	q31_t* const voice_mix_memory = AudioEngine::soundVoiceMixMemory.data();
+	memset(voice_mix_memory, 0, targetBuffer.size() * sizeof(q31_t) * (voice_rendered_in_stereo ? 2 : 1));
 
-	std::span sound_mono{sound_memory, output.size()};
-	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
+	std::span sound_mono{voice_mix_memory, targetBuffer.size()};
+	std::span sound_stereo{(StereoSample*)voice_mix_memory, targetBuffer.size()};
 
 	if (!voices_.empty()) {
 
@@ -2603,8 +2648,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		recorder->feedAudio(sound_stereo, true, 2);
 	}
 
-	// add the sound to the output, i.e. output = output + sound
-	std::ranges::transform(output, sound_stereo, output.begin(), std::plus{});
+	// add the sound to the output, i.e. targetBuffer = targetBuffer + sound
+	std::ranges::transform(targetBuffer, sound_stereo, targetBuffer.begin(), std::plus{});
 
 	postReverbVolumeLastTime = postReverbVolume;
 
@@ -2620,7 +2665,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		reassessRenderSkippingStatus(modelStackWithSoundFlags);
 	}
 
-	doParamLPF(output.size(), modelStackWithSoundFlags);
+	doParamLPF(targetBuffer.size(), modelStackWithSoundFlags);
 }
 
 // This is virtual, and gets extended by drums!
@@ -3585,6 +3630,9 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 
 	if (synthMode != SynthMode::FM) {
 		writer.writeAttribute("type", oscTypeToString(source->oscType));
+		if (source->oscType == OscType::PHASE_DISTORTION) {
+			writer.writeAttribute("czShape", czShapeToString(source->czShape));
+		}
 	}
 
 	// If (multi)sample...
@@ -4738,10 +4786,12 @@ void Sound::deleteMultiRange(int32_t s, int32_t r) {
 	// Because range storage is about to change, must unassign all voices, and make sure no more can be assigned
 	// during memory allocation
 	killAllVoices();
+	// Save/restore so a caller that already holds the lock isn't silently unlocked here.
+	bool oldAudioRoutineLocked = AudioEngine::audioRoutineLocked;
 	AudioEngine::audioRoutineLocked = true;
 	sources[s].ranges.getElement(r)->~MultiRange();
 	sources[s].ranges.deleteAtIndex(r);
-	AudioEngine::audioRoutineLocked = false;
+	AudioEngine::audioRoutineLocked = oldAudioRoutineLocked;
 }
 
 // This function has to give the same outcome as Source::renderInStereo()

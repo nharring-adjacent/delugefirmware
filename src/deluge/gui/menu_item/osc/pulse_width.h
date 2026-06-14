@@ -27,7 +27,29 @@ public:
 	PulseWidth(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		const auto sound = static_cast<Sound*>(soundEditor.currentModControllable);
+		const OscType oscType = sound->sources[source_id_].oscType;
+		if (oscType == OscType::HYPERSAW) {
+			return l10n::getView(l10n::String::STRING_FOR_SPREAD);
+		}
+		if (oscType == OscType::SUPERSAW) {
+			return l10n::getView(l10n::String::STRING_FOR_UNISON_DETUNE);
+		}
+		if (oscType == OscType::PHASE_DISTORTION) {
+			return l10n::getView(l10n::String::STRING_FOR_WARP);
+		}
+		return l10n::getView(name);
+	}
+
+	[[nodiscard]] std::string_view getTitle() const override {
+		const auto sound = static_cast<Sound*>(soundEditor.currentModControllable);
+		const OscType oscType = sound->sources[source_id_].oscType;
+		if (oscType == OscType::HYPERSAW || oscType == OscType::SUPERSAW || oscType == OscType::PHASE_DISTORTION) {
+			return getName();
+		}
+		return FormattedTitle::title();
+	}
 
 	int32_t getFinalValue() override { return computeFinalValueForHalfPrecisionMenuItem(this->getValue()); }
 

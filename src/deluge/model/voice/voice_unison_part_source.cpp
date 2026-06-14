@@ -78,6 +78,37 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	else {
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = getOscInitialPhaseForZero(source->oscType) + oscRetriggerPhase;
+			if (source->oscType == OscType::HYPERSAW) {
+				// Hypersaw: all 9 saws share the retrigger phase. They stay identical (a clean
+				// saw) at Spread=0 and decorrelate as Spread opens up — so they must start
+				// phase-locked, otherwise Spread=0 would comb-filter itself into a thin whistle.
+				for (int32_t i = 0; i < 9; ++i) {
+					sawStackPhases[i] = oscPos;
+					sawStackDriftPhases[i] = CONG;
+				}
+			}
+			if (source->oscType == OscType::VOSIM) {
+				vosimFormantPhase = 0;
+				vosimPulseCount = 0;
+				vosimCurrentBurstAmplitude = 2147483647;
+			}
+		}
+		if (source->oscType == OscType::SUPERSAW) {
+			// Supersaw's stack is always detuned (min 3-cent step), so decorrelate the 7 saws'
+			// start phases — whether or not phase is retriggered. Starting them phase-locked would
+			// make every note begin coherent and then audibly sag as the detune pulls them apart.
+			//
+			// The offsets must be *irregular*: evenly-spaced phases (k/7 of the cycle) make the 7
+			// near-identical saws cancel every harmonic that isn't a multiple of 7 — a thin, quiet
+			// husk. Stepping by the golden-ratio constant instead gives a maximally-decorrelated
+			// spread with no harmonic resonance, so the stack sums as √7 random-walk, not zero.
+			uint32_t base = (oscRetriggerPhase != 0xFFFFFFFF) ? oscPos : sawStackPhases[0];
+			for (int32_t i = 0; i < 7; ++i) {
+				sawStackPhases[i] = base + (uint32_t)i * 0x9E3779B9u;
+			}
+			// Reset HPF state (slots 7 and 8) to avoid start-of-note DC bursts.
+			sawStackPhases[7] = 0;
+			sawStackPhases[8] = 0;
 		}
 	}
 

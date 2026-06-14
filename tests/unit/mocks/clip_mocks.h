@@ -11,9 +11,18 @@ public:
 	int id;
 	ClipType type = ClipType::INSTRUMENT;
 	bool deleted = false;
+	uint8_t section = 0;
+	void* output = nullptr;
 };
 
-class InstrumentClip : public Clip {};
+class InstrumentClip : public Clip {
+public:
+	InstrumentClip(int id_ = -1) : Clip(id_) {}
+	bool containsAnyNotes() { return hasNotes; }
+	bool hasNotes = true;
+	int32_t loopLength = 48;
+	int32_t getLoopLength() const { return loopLength; }
+};
 
 class AudioClip : public Clip {};
 
@@ -30,6 +39,17 @@ public:
 	}
 	void clear() { data.clear(); }
 	void push(Clip* clip) { data.push_back(clip); }
+	int32_t getIndexForClip(Clip* clip) {
+		for (int32_t i = 0; i < data.size(); i++) {
+			if (data[i] == clip)
+				return i;
+		}
+		return -1;
+	}
+	Error insertClipAtIndex(Clip* clip, int32_t index) {
+		data.insert(data.begin() + index, clip);
+		return Error::NONE;
+	}
 
 private:
 	std::vector<Clip*> data;

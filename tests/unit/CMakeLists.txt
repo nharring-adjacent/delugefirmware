@@ -57,10 +57,29 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/song/clip_iterators.cpp
         # For sync tests
         ../../src/deluge/model/sync.cpp
+        mocks/output_mock.cpp
         # For chord tests
         ../../src/deluge/gui/ui/keyboard/chords.cpp
         # For clock output scheduler tests
         ../../src/deluge/playback/clock_output_scheduler.cpp
+        # For oscillator tests
+        ../../src/deluge/dsp/oscillators/phase_distortion.cpp
+        ../../src/deluge/dsp/oscillators/wavefolder.cpp
+        ../../src/deluge/dsp/oscillators/hypersaw.cpp
+        ../../src/deluge/dsp/oscillators/supersaw.cpp
+        ../../src/deluge/dsp/oscillators/vosim.cpp
+        ../../src/deluge/dsp/oscillators/walsh.cpp
+        # For filter tests
+        ../../src/deluge/dsp/filter/filter.cpp
+        ../../src/deluge/dsp/filter/comb.cpp
+        ../../src/deluge/dsp/filter/formant.cpp
+        ../../src/deluge/dsp/filter/freq_shifter.cpp
+        ../../src/deluge/dsp/filter/phaser.cpp
+        ../../src/deluge/dsp/filter/svf.cpp
+        ../../src/deluge/dsp/filter/vocoder.cpp
+        ../../src/deluge/dsp/filter/prism.cpp
+        ../../src/deluge/dsp/filter/lpladder.cpp
+        ../../src/deluge/dsp/filter/hpladder.cpp
 )
 
 add_executable(UnitTests
@@ -75,6 +94,15 @@ add_executable(UnitTests
         chord_tests.cpp
         time_tests.cpp
         clock_output_scheduler_tests.cpp
+        oscillator_tests.cpp
+        filter_tests.cpp
+        arp_flatten_tests.cpp
+        walsh_vosim_tests.cpp
+        bus_processor_accuracy_tests.cpp
+        formant_mapping_tests.cpp
+        formant_mapping_resolution_tests.cpp
+        bus_routing_tests.cpp
+        color_bass_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

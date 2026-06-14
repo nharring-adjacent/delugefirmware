@@ -3,6 +3,7 @@
 #include "gui/menu_item/active_scales.h"
 #include "gui/menu_item/arpeggiator/arp_unpatched_param.h"
 #include "gui/menu_item/arpeggiator/chord_type.h"
+#include "gui/menu_item/arpeggiator/flatten.h"
 #include "gui/menu_item/arpeggiator/include_in_kit_arp.h"
 #include "gui/menu_item/arpeggiator/midi_cv/gate.h"
 #include "gui/menu_item/arpeggiator/midi_cv/rate.h"
@@ -70,8 +71,10 @@
 #include "gui/menu_item/eq/eq_unpatched_param.h"
 #include "gui/menu_item/file_selector.h"
 #include "gui/menu_item/filter/filter_container.h"
+#include "gui/menu_item/filter/formant_table.h"
 #include "gui/menu_item/filter/mode.h"
 #include "gui/menu_item/filter/param.h"
+#include "gui/menu_item/filter/processor.h"
 #include "gui/menu_item/filter_route.h"
 #include "gui/menu_item/firmware/version.h"
 #include "gui/menu_item/flash/status.h"
@@ -136,11 +139,14 @@
 #include "gui/menu_item/osc/audio_recorder.h"
 #include "gui/menu_item/osc/pulse_width.h"
 #include "gui/menu_item/osc/retrigger_phase.h"
+#include "gui/menu_item/osc/source/cz_shape.h"
+#include "gui/menu_item/osc/source/drift.h"
 #include "gui/menu_item/osc/source/feedback.h"
 #include "gui/menu_item/osc/source/volume.h"
 #include "gui/menu_item/osc/source/wave_index.h"
 #include "gui/menu_item/osc/sync.h"
 #include "gui/menu_item/osc/type.h"
+#include "gui/menu_item/output_destination.h"
 #include "gui/menu_item/patch_cable_strength/fixed.h"
 #include "gui/menu_item/patch_cables.h"
 #include "gui/menu_item/patched_param/integer.h"
@@ -261,6 +267,7 @@ arpeggiator::NoteModeFromOctaveModeForDrums arpeggiator::arpNoteModeFromOctaveMo
     STRING_FOR_NOTE_MODE, STRING_FOR_ARP_NOTE_MODE_MENU_TITLE};
 arpeggiator::ChordType arpChordSimulatorMenuKit{STRING_FOR_CHORD_SIMULATOR, STRING_FOR_ARP_CHORD_SIMULATOR_MENU_TITLE};
 arpeggiator::StepRepeat arpStepRepeatMenu{STRING_FOR_STEP_REPEAT, STRING_FOR_ARP_STEP_REPEAT_MENU_TITLE};
+arpeggiator::Flatten arpFlattenMenu{STRING_FOR_FLATTEN_ARP, STRING_FOR_FLATTEN_ARP_MENU_TITLE};
 // Note and rhythm settings
 arpeggiator::ArpUnpatchedParam arpGateMenu{STRING_FOR_GATE, STRING_FOR_ARP_GATE_MENU_TITLE, params::UNPATCHED_ARP_GATE,
                                            RenderingStyle::LENGTH_SLIDER};
@@ -356,14 +363,16 @@ HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                &reverseProbabilityMenu}};
 
 // Arp: Basic
-HorizontalMenu arpBasicMenu{
-    STRING_FOR_BASIC, STRING_FOR_ARP_BASIC_MENU_TITLE, {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpRateMenu}};
+HorizontalMenu arpBasicMenu{STRING_FOR_BASIC,
+                            STRING_FOR_ARP_BASIC_MENU_TITLE,
+                            {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpRateMenu, &arpFlattenMenu}};
 HorizontalMenu arpBasicMenuKit{STRING_FOR_BASIC,
                                STRING_FOR_ARP_BASIC_MENU_TITLE,
                                {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpKitRateMenu}};
-HorizontalMenu arpBasicMenuMIDIOrCV{STRING_FOR_BASIC,
-                                    STRING_FOR_ARP_BASIC_MENU_TITLE,
-                                    {&arpPresetModeMenu, &arpGateMenuMIDIOrCV, &arpSyncMenu, &arpRateMenuMIDIOrCV}};
+HorizontalMenu arpBasicMenuMIDIOrCV{
+    STRING_FOR_BASIC,
+    STRING_FOR_ARP_BASIC_MENU_TITLE,
+    {&arpPresetModeMenu, &arpGateMenuMIDIOrCV, &arpSyncMenu, &arpRateMenuMIDIOrCV, &arpFlattenMenu}};
 
 // Arp: Pattern
 HorizontalMenu arpPatternMenu{STRING_FOR_PATTERN,
@@ -603,7 +612,9 @@ HorizontalMenu routingHorizontal{STRING_FOR_FILTER_ROUTE, {&filterRoutingMenu}};
 HorizontalMenuGroup filtersMenuGroup{{&lpfMenu, &hpfMenu, &routingHorizontal}};
 
 // FX ----------------------------------------------------------------------------------------
-fx::Clipping clippingMenu{STRING_FOR_SATURATION};
+fx::Clipping clippingMenu{STRING_FOR_CLIP};
+UnpatchedParam saturationMenu{STRING_FOR_SATURATION, params::UNPATCHED_SATURATION, RenderingStyle::BAR};
+UnpatchedParam driftMenu{STRING_FOR_DRIFT, params::UNPATCHED_HYPERSAW_DRIFT, RenderingStyle::BAR};
 UnpatchedParam srrMenu{STRING_FOR_DECIMATION, params::UNPATCHED_SAMPLE_RATE_REDUCTION, RenderingStyle::BAR};
 UnpatchedParam bitcrushMenu{STRING_FOR_BITCRUSH, params::UNPATCHED_BITCRUSHING, RenderingStyle::BAR};
 patched_param::Integer foldMenu{STRING_FOR_WAVEFOLD, STRING_FOR_WAVEFOLD, params::LOCAL_FOLD, RenderingStyle::BAR};
@@ -612,9 +623,11 @@ HorizontalMenu soundDistortionMenu{
     STRING_FOR_DISTORTION,
     {
         &clippingMenu,
+        &saturationMenu,
         &bitcrushMenu,
         &srrMenu,
         &foldMenu,
+        &driftMenu,
     },
 };
 
@@ -658,6 +671,43 @@ UnpatchedParam globalPitchMenu{STRING_FOR_PITCH, params::UNPATCHED_PITCH_ADJUST}
 // Pan
 unpatched_param::Pan globalPanMenu{STRING_FOR_PAN, params::UNPATCHED_PAN};
 
+filter::ProcessorSelection processorSelectionMenu{STRING_FOR_PROCESSOR, STRING_FOR_PROCESSOR};
+HorizontalMenu processorMenu{STRING_FOR_PROCESSOR, {&processorSelectionMenu}, HorizontalMenu::Layout::FIXED};
+
+OutputRoutingToggle routingMaster{STRING_FOR_MASTER, Output::MASTER};
+OutputRoutingToggle routingBusA{STRING_FOR_PATCH_SOURCE_BUS_A, Output::BUS_A};
+OutputRoutingToggle routingBusB{STRING_FOR_PATCH_SOURCE_BUS_B, Output::BUS_B};
+OutputRoutingToggle routingBusC{STRING_FOR_PATCH_SOURCE_BUS_C, Output::BUS_C};
+OutputRoutingToggle routingBusD{STRING_FOR_PATCH_SOURCE_BUS_D, Output::BUS_D};
+
+OutputSendLevel sendMaster{STRING_FOR_MASTER, 0, Output::MASTER};
+OutputSendLevel sendBusA{STRING_FOR_PATCH_SOURCE_BUS_A, 1, Output::BUS_A};
+OutputSendLevel sendBusB{STRING_FOR_PATCH_SOURCE_BUS_B, 2, Output::BUS_B};
+OutputSendLevel sendBusC{STRING_FOR_PATCH_SOURCE_BUS_C, 3, Output::BUS_C};
+OutputSendLevel sendBusD{STRING_FOR_PATCH_SOURCE_BUS_D, 4, Output::BUS_D};
+
+HorizontalMenu outputDestinationMenu{
+    STRING_FOR_OUTPUT_BUS,
+    {
+        &routingMaster,
+        &routingBusA,
+        &routingBusB,
+        &routingBusC,
+        &routingBusD,
+    },
+};
+
+HorizontalMenu sendLevelsMenu{
+    STRING_FOR_SENDS,
+    {
+        &sendMaster,
+        &sendBusA,
+        &sendBusB,
+        &sendBusC,
+        &sendBusD,
+    },
+};
+
 HorizontalMenu songMasterMenu{
     STRING_FOR_MASTER,
     {
@@ -672,6 +722,8 @@ HorizontalMenu kitClipMasterMenu{
         &globalLevelMenu,
         &globalPanMenu,
         &globalPitchMenu,
+        &outputDestinationMenu,
+        &sendLevelsMenu,
     },
 };
 
@@ -849,6 +901,7 @@ HorizontalMenu audioClipDistortionMenu{
     STRING_FOR_DISTORTION,
     {
         &clippingMenu,
+        &saturationMenu,
         &bitcrushMenu,
         &srrMenu,
     },
@@ -1357,14 +1410,16 @@ PatchCables patchCablesMenu{STRING_FOR_MOD_MATRIX};
 
 HorizontalMenu soundMasterMenu{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &masterTransposeMenu, &vibratoMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &sendLevelsMenu, &masterTransposeMenu,
+     &vibratoMenu},
 };
 HorizontalMenu soundMasterMenuWithoutVibrato{
     STRING_FOR_MASTER,
-    {&synthModeMenu, &volumeMenu, &panMenu, &masterTransposeMenu},
+    {&synthModeMenu, &volumeMenu, &panMenu, &outputDestinationMenu, &sendLevelsMenu, &masterTransposeMenu},
 };
 
-HorizontalMenuGroup sourceMenuGroup{{&source0Menu, &source1Menu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
+HorizontalMenuGroup sourceMenuGroup{
+    {&source0Menu, &source1Menu, &processorMenu, &modulator0Menu, &modulator1Menu, &oscMixerMenu}};
 
 Submenu soundFXMenu{
     STRING_FOR_FX,
@@ -1393,6 +1448,7 @@ Submenu soundEditorRootMenu{
         &randomizerMenu,
         &audioCompMenu,
         &soundFiltersMenu,
+        &processorMenu,
         &soundFXMenu,
         &sidechainMenu,
         &source0Menu,
@@ -1735,7 +1791,7 @@ PLACE_SDRAM_DATA MenuItem* paramShortcutsForSoundsSecondLayer[][kDisplayHeight] 
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	&stutterDirectionMenu},
-    {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
+    {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                &saturationMenu, &driftMenu,	nullptr              },
     {nullptr,	        &voice::polyphonicVoiceCountMenu, nullptr,  nullptr,	        &unison::stereoSpreadMenu,  &compRatio,	nullptr,	nullptr              },
     {&env3ReleaseMenu,	&env3SustainMenu,	    &env3DecayMenu,	    &env3AttackMenu,	nullptr,	                nullptr,	nullptr,	nullptr              },
     {&env4ReleaseMenu,	&env4SustainMenu,	    &env4DecayMenu,	    &env4AttackMenu,	nullptr,	                nullptr,	nullptr,	nullptr              },

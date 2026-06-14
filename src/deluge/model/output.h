@@ -93,6 +93,18 @@ public:
 	             // Definitely does not contain the ".XML" on the end.
 	Output* next;
 	const OutputType type;
+
+	/// @brief Target bitmask for audio rendering. Master, and/or internal buses.
+	enum Destination : uint8_t {
+		MASTER = 1 << 0,
+		BUS_A = 1 << 1,
+		BUS_B = 1 << 2,
+		BUS_C = 1 << 3,
+		BUS_D = 1 << 4,
+	};
+	uint8_t destinations{MASTER};
+	std::array<q31_t, 5> sendLevels{ONE_Q31, ONE_Q31, ONE_Q31, ONE_Q31, ONE_Q31}; // Master, A, B, C, D
+
 	bool mutedInArrangementMode;
 	bool mutedInArrangementModeBeforeStemExport; // Used by stem export to restore previous state
 	bool exportStem;                             // Used by stem export to flag if this output should be exported
@@ -112,7 +124,7 @@ public:
 
 	// reverbAmountAdjust has "1" as 67108864
 	// Only gets called if there's an activeClip
-	virtual void renderOutput(ModelStack* modelStack, std::span<StereoSample> outputBuffer, int32_t* reverbBuffer,
+	virtual void renderOutput(ModelStack* modelStack, std::span<StereoSample> targetBuffer, int32_t* reverbBuffer,
 	                          int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
 	                          bool isClipActive) = 0;
 

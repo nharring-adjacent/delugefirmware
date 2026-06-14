@@ -67,6 +67,7 @@ public:
 	                                 int32_t readAutomationUpToPos);
 	static void initParams(ParamManager* paramManager);
 	virtual void wontBeRenderedForAWhile();
+	virtual bool isSound() const { return false; }
 	void beginStutter(ParamManagerForTimeline* paramManager);
 	void endStutter(ParamManagerForTimeline* paramManager);
 	virtual ModFXType getModFXType() = 0;
@@ -122,6 +123,8 @@ public:
 	StereoSample lastGrabbedSample;
 
 	SideChain sidechain; // Song doesn't use this, despite extending this class
+
+	std::array<uint32_t, 2> lastSaturationTanHWorkingValue;
 
 	deluge::fast_vector<MIDIKnob> midi_knobs;
 	int32_t postReverbVolumeLastTime{};

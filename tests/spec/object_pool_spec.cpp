@@ -1,10 +1,15 @@
 #include "../tracking_allocator.h"
 #include "memory/object_pool.h"
 
-#include "cppspec.hpp"
+// libc++ headers must be included BEFORE cppspec.hpp on recent Apple toolchains: cppspec
+// defines `_` as a lambda macro, and macOS 26.4's libc++ <future> uses _LIBCPP_CONCAT3 with
+// __LINE__ that produces a trailing `_` token which the cppspec macro then mangles. Including
+// the affected stdlib headers first lets their internal identifiers bind before the hijack.
 #include <cassert>
 #include <future>
 #include <thread>
+
+#include "cppspec.hpp"
 
 using namespace deluge::memory;
 

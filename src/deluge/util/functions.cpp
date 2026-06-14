@@ -312,6 +312,18 @@ char const* sourceToString(PatchSource source) {
 	case PatchSource::Y:
 		return "y";
 
+	case PatchSource::BUS_A:
+		return "busA";
+
+	case PatchSource::BUS_B:
+		return "busB";
+
+	case PatchSource::BUS_C:
+		return "busC";
+
+	case PatchSource::BUS_D:
+		return "busD";
+
 	default:
 		return "none";
 	}
@@ -366,6 +378,18 @@ char const* getSourceDisplayNameForOLED(PatchSource s) {
 
 	case PatchSource::Y:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_Y);
+
+	case PatchSource::BUS_A:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_A);
+
+	case PatchSource::BUS_B:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_B);
+
+	case PatchSource::BUS_C:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_C);
+
+	case PatchSource::BUS_D:
+		return l10n::get(STRING_FOR_PATCH_SOURCE_BUS_D);
 
 	default:
 		return "none";
@@ -429,6 +453,18 @@ char const* sourceToStringShort(PatchSource source) {
 
 	case PatchSource::Y:
 		return "mpeY";
+
+	case PatchSource::BUS_A:
+		return "busA";
+
+	case PatchSource::BUS_B:
+		return "busB";
+
+	case PatchSource::BUS_C:
+		return "busC";
+
+	case PatchSource::BUS_D:
+		return "busD";
 
 	default:
 		return "----";
@@ -768,6 +804,36 @@ char const* oscTypeToString(OscType oscType) {
 	case OscType::DX7:
 		return "dx7";
 
+	case OscType::PHASE_DISTORTION:
+		return "phaseDistortion";
+
+	case OscType::HYPERSAW:
+		return "hypersaw";
+
+	case OscType::SUPERSAW:
+		return "supersaw";
+
+	case OscType::VOSIM:
+		return "vosim";
+
+	case OscType::WALSH:
+		return "walsh";
+
+	case OscType::WAVEFOLDER:
+		return "wavefolder";
+
+	case OscType::BUS_A:
+		return "busA";
+
+	case OscType::BUS_B:
+		return "busB";
+
+	case OscType::BUS_C:
+		return "busC";
+
+	case OscType::BUS_D:
+		return "busD";
+
 	default:
 		__builtin_unreachable();
 	}
@@ -808,9 +874,85 @@ OscType stringToOscType(char const* string) {
 	else if (!strcmp(string, "dx7")) {
 		return OscType::DX7;
 	}
+	else if (!strcmp(string, "phaseDistortion")) {
+		return OscType::PHASE_DISTORTION;
+	}
+	else if (!strcmp(string, "hypersaw")) {
+		return OscType::HYPERSAW;
+	}
+	else if (!strcmp(string, "supersaw")) {
+		return OscType::SUPERSAW;
+	}
+	else if (!strcmp(string, "vosim")) {
+		return OscType::VOSIM;
+	}
+	else if (!strcmp(string, "walsh")) {
+		return OscType::WALSH;
+	}
+	else if (!strcmp(string, "wavefolder")) {
+		return OscType::WAVEFOLDER;
+	}
+	else if (!strcmp(string, "busA")) {
+		return OscType::BUS_A;
+	}
+	else if (!strcmp(string, "busB")) {
+		return OscType::BUS_B;
+	}
+	else if (!strcmp(string, "busC")) {
+		return OscType::BUS_C;
+	}
+	else if (!strcmp(string, "busD")) {
+		return OscType::BUS_D;
+	}
 	else {
 		return OscType::TRIANGLE;
 	}
+}
+
+char const* czShapeToString(CzShape shape) {
+	switch (shape) {
+	case CzShape::SAW:
+		return "saw";
+	case CzShape::SQUARE:
+		return "square";
+	case CzShape::PULSE:
+		return "pulse";
+	case CzShape::SINE_PULSE:
+		return "sinePulse";
+	case CzShape::RESO_SAW:
+		return "resoSaw";
+	case CzShape::RESO_TRI:
+		return "resoTri";
+	case CzShape::RESO_TRAP:
+		return "resoTrap";
+	default:
+		__builtin_unreachable();
+	}
+}
+
+CzShape stringToCzShape(char const* string) {
+	if (!strcmp(string, "saw")) {
+		return CzShape::SAW;
+	}
+	if (!strcmp(string, "square")) {
+		return CzShape::SQUARE;
+	}
+	if (!strcmp(string, "pulse")) {
+		return CzShape::PULSE;
+	}
+	if (!strcmp(string, "sinePulse")) {
+		return CzShape::SINE_PULSE;
+	}
+	if (!strcmp(string, "resoSaw")) {
+		return CzShape::RESO_SAW;
+	}
+	if (!strcmp(string, "resoTri")) {
+		return CzShape::RESO_TRI;
+	}
+	if (!strcmp(string, "resoTrap")) {
+		return CzShape::RESO_TRAP;
+	}
+	return CzShape::SAW;
 }
 
 char const* lfoTypeToString(LFOType oscType) {
@@ -1145,6 +1287,33 @@ char const* arpNoteModeToString(ArpNoteMode mode) {
 	case ArpNoteMode::PATTERN:
 		return "pattern";
 
+	case ArpNoteMode::PENDULUM:
+		return "pendulum";
+
+	case ArpNoteMode::CONVERGE:
+		return "converge";
+
+	case ArpNoteMode::DIVERGE:
+		return "diverge";
+
+	case ArpNoteMode::THIRDS_UP:
+		return "thirdsUp";
+
+	case ArpNoteMode::THIRDS_DOWN:
+		return "thirdsDown";
+
+	case ArpNoteMode::CASCADE:
+		return "cascade";
+
+	case ArpNoteMode::STACK_OCT:
+		return "stackOct";
+
+	case ArpNoteMode::CHORD_BUILDER:
+		return "chordBuilder";
+
+	case ArpNoteMode::SAMPLE_HOLD:
+		return "sampleHold";
+
 	default:
 		return "up";
 	}
@@ -1174,6 +1343,33 @@ ArpNoteMode stringToArpNoteMode(char const* string) {
 	}
 	else if (!strcmp(string, "random")) {
 		return ArpNoteMode::RANDOM;
+	}
+	else if (!strcmp(string, "pendulum")) {
+		return ArpNoteMode::PENDULUM;
+	}
+	else if (!strcmp(string, "converge")) {
+		return ArpNoteMode::CONVERGE;
+	}
+	else if (!strcmp(string, "diverge")) {
+		return ArpNoteMode::DIVERGE;
+	}
+	else if (!strcmp(string, "thirdsUp")) {
+		return ArpNoteMode::THIRDS_UP;
+	}
+	else if (!strcmp(string, "thirdsDown")) {
+		return ArpNoteMode::THIRDS_DOWN;
+	}
+	else if (!strcmp(string, "cascade")) {
+		return ArpNoteMode::CASCADE;
+	}
+	else if (!strcmp(string, "stackOct")) {
+		return ArpNoteMode::STACK_OCT;
+	}
+	else if (!strcmp(string, "chordBuilder")) {
+		return ArpNoteMode::CHORD_BUILDER;
+	}
+	else if (!strcmp(string, "sampleHold")) {
+		return ArpNoteMode::SAMPLE_HOLD;
 	}
 	else {
 		return ArpNoteMode::UP;
@@ -1501,6 +1697,10 @@ uint32_t getOscInitialPhaseForZero(OscType waveType) {
 	switch (waveType) {
 	case OscType::TRIANGLE:
 		return 1073741824;
+
+	case OscType::VOSIM:
+	case OscType::WALSH:
+		return 0;
 
 	default:
 		return 0;

@@ -15,11 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/filter/hpladder.h"
+#include "processing/engines/audio_engine.h"
 
 namespace deluge::dsp::filter {
 
 q31_t HpLadderFilter::setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMode lpfMode, q31_t lpfMorph,
-                                q31_t filterGain) {
+                                q31_t filterGain, uint32_t pitch, int32_t modulatorBusIndex, int32_t release,
+                                int32_t audioModBusIndex, int32_t audioModAmount) {
 	int32_t extraFeedback = 1200000000;
 	morph_ = lpfMorph;
 	curveFrequency(hpfFrequency);
@@ -67,6 +69,7 @@ q31_t HpLadderFilter::setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMo
 	return filterGain;
 }
 [[gnu::hot]] void HpLadderFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
+	AudioEngine::logAction("Filter:HpLadder-mono");
 	q31_t* currentSample = startSample;
 	do {
 		*currentSample = doHPF(*currentSample, l);
@@ -75,6 +78,7 @@ q31_t HpLadderFilter::setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMo
 }
 // filter an interleaved stereo buffer
 [[gnu::hot]] void HpLadderFilter::doFilterStereo(q31_t* startSample, q31_t* endSample) {
+	AudioEngine::logAction("Filter:HpLadder-stereo");
 	q31_t* currentSample = startSample;
 	do {
 		*currentSample = doHPF(*currentSample, l);

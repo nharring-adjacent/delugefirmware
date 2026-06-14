@@ -17,6 +17,7 @@
 
 #include "dsp/filter/filter_set.h"
 #include "definitions_cxx.hpp"
+#include "processing/engines/audio_engine.h"
 
 namespace deluge::dsp::filter {
 
@@ -24,8 +25,23 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 
 [[gnu::hot]] void FilterSet::renderHPFLong(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
 	if (HPFOn) {
+		// Stage marker before per-filter dispatch — delta from here to the next Filter:* entry
+		// is per-call dispatch overhead; delta to the marker after this one is total HPF time.
+		AudioEngine::logAction("FilterSet:HPF-stage-mono");
 		if (hpfMode_ == FilterMode::HPLADDER) {
 			hpfilter.ladder.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (hpfMode_ == FilterMode::FORMANT) {
+			hpfilter.formant.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (hpfMode_ == FilterMode::PHASER) {
+			hpfilter.phaser.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			hpfilter.freqShifter.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			hpfilter.prism.filterMono(startSample, endSample, sampleIncrement);
 		}
 		else if ((hpfMode_ == FilterMode::SVF_BAND) || (hpfMode_ == FilterMode::SVF_NOTCH)) {
 			hpfilter.svf.filterMono(startSample, endSample, sampleIncrement);
@@ -34,8 +50,21 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 }
 [[gnu::hot]] void FilterSet::renderHPFLongStereo(q31_t* startSample, q31_t* endSample) {
 	if (HPFOn) {
+		AudioEngine::logAction("FilterSet:HPF-stage-stereo");
 		if (hpfMode_ == FilterMode::HPLADDER) {
 			hpfilter.ladder.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::FORMANT) {
+			hpfilter.formant.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::PHASER) {
+			hpfilter.phaser.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			hpfilter.freqShifter.filterStereo(startSample, endSample);
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			hpfilter.prism.filterStereo(startSample, endSample);
 		}
 		else if ((hpfMode_ == FilterMode::SVF_BAND) || (hpfMode_ == FilterMode::SVF_NOTCH)) {
 			hpfilter.svf.filterStereo(startSample, endSample);
@@ -45,8 +74,31 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 
 [[gnu::hot]] void FilterSet::renderLPFLong(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
 	if (LPFOn) {
+		AudioEngine::logAction("FilterSet:LPF-stage-mono");
 		if ((lpfMode_ == FilterMode::SVF_BAND) || (lpfMode_ == FilterMode::SVF_NOTCH)) {
 			lpfilter.svf.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::FORMANT) {
+			lpfilter.formant.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::COMB || lpfMode_ == FilterMode::TUNED_COMB
+		         || lpfMode_ == FilterMode::RESONATOR) {
+			lpfilter.comb.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::VOCODER) {
+			lpfilter.vocoder.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::FREQ_SHIFTER) {
+			lpfilter.freqShifter.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::PRISM) {
+			lpfilter.prism.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::PHASER) {
+			lpfilter.phaser.filterMono(startSample, endSample, sampleIncrement);
+		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			lpfilter.ott.filterMono(startSample, endSample, sampleIncrement);
 		}
 		else {
 			lpfilter.ladder.filterMono(startSample, endSample, sampleIncrement);
@@ -56,12 +108,33 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 
 [[gnu::hot]] void FilterSet::renderLPFLongStereo(q31_t* startSample, q31_t* endSample) {
 	if (LPFOn) {
+		AudioEngine::logAction("FilterSet:LPF-stage-stereo");
 		if ((lpfMode_ == FilterMode::SVF_BAND) || (lpfMode_ == FilterMode::SVF_NOTCH)) {
-
 			lpfilter.svf.filterStereo(startSample, endSample);
 		}
+		else if (lpfMode_ == FilterMode::FORMANT) {
+			lpfilter.formant.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::COMB || lpfMode_ == FilterMode::TUNED_COMB
+		         || lpfMode_ == FilterMode::RESONATOR) {
+			lpfilter.comb.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::VOCODER) {
+			lpfilter.vocoder.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::FREQ_SHIFTER) {
+			lpfilter.freqShifter.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::PRISM) {
+			lpfilter.prism.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::PHASER) {
+			lpfilter.phaser.filterStereo(startSample, endSample);
+		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			lpfilter.ott.filterStereo(startSample, endSample);
+		}
 		else {
-
 			lpfilter.ladder.filterStereo(startSample, endSample);
 		}
 	}
@@ -132,9 +205,17 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 }
 
 int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph,
-                             q31_t hpfFrequency, q31_t hpfResonance, FilterMode hpfmode, q31_t hpfMorph,
-                             q31_t filterGain, FilterRoute routing, bool adjustVolumeForHPFResonance,
-                             q31_t* overallOscAmplitude) {
+                             q31_t lpfFormantTable, q31_t hpfFrequency, q31_t hpfResonance, FilterMode hpfmode,
+                             q31_t hpfMorph, q31_t hpfFormantTable, q31_t filterGain, FilterRoute routing,
+                             bool adjustVolumeForHPFResonance, q31_t* overallOscAmplitude, uint32_t pitch,
+                             int32_t modulatorBusIndex, int32_t release, int32_t audioModBusIndex,
+                             int32_t audioModAmount) {
+	audioModBusIndex_ = audioModBusIndex;
+	audioModAmount_ = audioModAmount;
+	// Marker for setup-vs-render time accounting. If you see this entry consistently appearing
+	// just before a deadline miss, the per-block reconfigure is itself a bottleneck (and worth
+	// checking whether anything has actually changed before recomputing).
+	AudioEngine::logAction("FilterSet:setup");
 	LPFOn = lpfmode != FilterMode::OFF;
 	HPFOn = hpfmode != FilterMode::OFF;
 	lpfMode_ = lpfmode;
@@ -148,13 +229,67 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::SVF) {
 				lpfilter.svf.reset(lastLPFMode_ == FilterMode::OFF);
 			}
-			filterGain = lpfilter.svf.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
+			filterGain = lpfilter.svf.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                    modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::FORMANT) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::FORMANT) {
+				lpfilter.formant.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.formant.setConfig(lpfFrequency, lpfResonance, lpfMode_,
+			                                        lshiftAndSaturate<2>(lpfMorph), filterGain, lpfFormantTable, pitch,
+			                                        modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::COMB || lpfMode_ == FilterMode::TUNED_COMB
+		         || lpfMode_ == FilterMode::RESONATOR) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::COMB) {
+				lpfilter.comb.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.comb.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                     modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::VOCODER) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::VOCODER) {
+				lpfilter.vocoder.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.vocoder.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                        modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::FREQ_SHIFTER) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::FREQ_SHIFTER) {
+				lpfilter.freqShifter.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain =
+			    lpfilter.freqShifter.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                   modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::PRISM) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PRISM) {
+				lpfilter.prism.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.prism.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                      modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::OTT) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::OTT) {
+				lpfilter.ott.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.ott.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                    modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+		}
+		else if (lpfMode_ == FilterMode::PHASER) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::PHASER) {
+				lpfilter.phaser.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.phaser.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                       modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		else {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::LP_LADDER) {
 				lpfilter.ladder.reset(lastLPFMode_ == FilterMode::OFF);
 			}
-			filterGain = lpfilter.ladder.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
+			filterGain = lpfilter.ladder.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain, pitch,
+			                                       modulatorBusIndex, release, audioModBusIndex, audioModAmount);
 		}
 		lastLPFMode_ = lpfMode_;
 	}
@@ -168,17 +303,49 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 	// HPF
 	if (HPFOn) {
 		if (hpfMode_ == FilterMode::HPLADDER) {
-			filterGain = hpfilter.ladder.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain);
-			if (lastHPFMode_ != hpfMode_) {
+			filterGain = hpfilter.ladder.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                       modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::HP_LADDER) {
 				hpfilter.ladder.reset(lastHPFMode_ == FilterMode::OFF);
 			}
 		}
-		// otherwise it's an SVF ((lpfmode == FilterMode::SVF_BAND) || (lpfmode == FilterMode::SVF_NOTCH))
+		else if (hpfMode_ == FilterMode::FORMANT) {
+			filterGain = hpfilter.formant.setConfig(hpfFrequency, hpfResonance, hpfmode, lshiftAndSaturate<2>(hpfMorph),
+			                                        filterGain, hpfFormantTable, pitch, modulatorBusIndex, release,
+			                                        audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::FORMANT) {
+				hpfilter.formant.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		else if (hpfMode_ == FilterMode::PHASER) {
+			filterGain = hpfilter.phaser.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                       modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::PHASER) {
+				hpfilter.phaser.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		else if (hpfMode_ == FilterMode::FREQ_SHIFTER) {
+			filterGain =
+			    hpfilter.freqShifter.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                   modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::FREQ_SHIFTER) {
+				hpfilter.freqShifter.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		else if (hpfMode_ == FilterMode::PRISM) {
+			filterGain = hpfilter.prism.configure(hpfFrequency, hpfResonance, hpfmode, hpfMorph, filterGain, pitch,
+			                                      modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::PRISM) {
+				hpfilter.prism.reset(lastHPFMode_ == FilterMode::OFF);
+			}
+		}
+		// otherwise it's an SVF (SVF_BAND or SVF_NOTCH)
 		else {
 			// invert the morph for the HPF so it goes high-band/notch-low
 			filterGain =
-			    hpfilter.svf.configure(hpfFrequency, hpfResonance, hpfmode, ((1 << 29) - 1) - hpfMorph, filterGain);
-			if (lastHPFMode_ != hpfMode_) {
+			    hpfilter.svf.configure(hpfFrequency, hpfResonance, hpfmode, ((1 << 29) - 1) - hpfMorph, filterGain,
+			                           pitch, modulatorBusIndex, release, audioModBusIndex, audioModAmount);
+			if (SpecificFilter(lastHPFMode_).getFamily() != FilterFamily::SVF) {
 				hpfilter.svf.reset(lastHPFMode_ == FilterMode::OFF);
 			}
 		}

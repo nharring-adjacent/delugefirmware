@@ -21,6 +21,7 @@
 #include "gui/l10n/strings.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/song/song.h"
+#include "processing/sound/sound.h"
 #include "util/container/enum_to_string_map.hpp"
 #include <cstring>
 
@@ -109,6 +110,35 @@ void getPatchCableFromShortcut(int32_t xDisplay, int32_t yDisplay, ParamDescript
 }
 
 char const* getPatchedParamShortName(ParamType type) {
+	return getPatchedParamShortName(type, nullptr);
+}
+
+char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modControllableAudio) {
+	if (type == LOCAL_OSC_A_PHASE_WIDTH || type == LOCAL_OSC_B_PHASE_WIDTH) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (type == LOCAL_OSC_A_PHASE_WIDTH) ? 0 : 1;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_FORMANT);
+			}
+			if (sound->sources[s].oscType == OscType::WALSH) {
+				return l10n::get(l10n::String::STRING_FOR_WALSH_INDEX);
+			}
+		}
+	}
+	if (type == LOCAL_OSC_A_WAVE_INDEX || type == LOCAL_OSC_B_WAVE_INDEX) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (type == LOCAL_OSC_A_WAVE_INDEX) ? 0 : 1;
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_PULSE_DECAY);
+			}
+		}
+	}
 	// clang-format off
 	static char const* const NAMES[GLOBAL_NONE] = {
 	                                      //          //
@@ -180,6 +210,35 @@ char const* getPatchedParamShortName(ParamType type) {
 }
 
 char const* getPatchedParamDisplayName(int32_t p) {
+	return getPatchedParamDisplayName(p, nullptr);
+}
+
+char const* getPatchedParamDisplayName(int32_t p, ModControllableAudio* modControllableAudio) {
+	if (p == LOCAL_OSC_A_PHASE_WIDTH || p == LOCAL_OSC_B_PHASE_WIDTH) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (p == LOCAL_OSC_A_PHASE_WIDTH) ? 0 : 1;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_FORMANT);
+			}
+			if (sound->sources[s].oscType == OscType::WALSH) {
+				return l10n::get(l10n::String::STRING_FOR_WALSH_INDEX);
+			}
+		}
+	}
+	if (p == LOCAL_OSC_A_WAVE_INDEX || p == LOCAL_OSC_B_WAVE_INDEX) {
+		if (modControllableAudio && modControllableAudio->isSound()) {
+			Sound* sound = static_cast<Sound*>(modControllableAudio);
+			int s = (p == LOCAL_OSC_A_WAVE_INDEX) ? 0 : 1;
+			if (sound->sources[s].oscType == OscType::VOSIM) {
+				return l10n::get(l10n::String::STRING_FOR_PULSE_DECAY);
+			}
+		}
+	}
 	using enum l10n::String;
 
 	static l10n::String const NAMES[GLOBAL_NONE] = {
@@ -250,9 +309,24 @@ char const* getPatchedParamDisplayName(int32_t p) {
 }
 
 char const* getParamDisplayName(Kind kind, int32_t p) {
+	return getParamDisplayName(kind, p, nullptr);
+}
+
+char const* getParamDisplayName(Kind kind, int32_t p, ModControllableAudio* modControllableAudio) {
 	using enum l10n::String;
 	if (kind == Kind::PATCHED) {
-		return getPatchedParamDisplayName(p);
+		return getPatchedParamDisplayName(p, modControllableAudio);
+	}
+
+	if (modControllableAudio && modControllableAudio->isSound()) {
+		Sound* sound = static_cast<Sound*>(modControllableAudio);
+		if (p >= UNPATCHED_START && p < UNPATCHED_START + 2) {
+			int s = p - UNPATCHED_START;
+			if (sound->sources[s].oscType >= OscType::BUS_A && sound->sources[s].oscType <= OscType::BUS_D) {
+				return (s == 0) ? l10n::get(l10n::String::STRING_FOR_OSC_1_THRES)
+				                : l10n::get(l10n::String::STRING_FOR_OSC_2_THRES);
+			}
+		}
 	}
 
 	if ((kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL) && p < (UNPATCHED_NUM_SHARED)) {
@@ -264,10 +338,15 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		    [UNPATCHED_TREBLE_FREQ] = STRING_FOR_TREBLE_FREQUENCY,
 		    [UNPATCHED_SAMPLE_RATE_REDUCTION] = STRING_FOR_DECIMATION,
 		    [UNPATCHED_BITCRUSHING] = STRING_FOR_BITCRUSH,
+		    [UNPATCHED_SATURATION] = STRING_FOR_SATURATION,
 		    [UNPATCHED_MOD_FX_OFFSET] = STRING_FOR_MODFX_OFFSET,
 		    [UNPATCHED_MOD_FX_FEEDBACK] = STRING_FOR_MODFX_FEEDBACK,
 		    [UNPATCHED_SIDECHAIN_SHAPE] = STRING_FOR_SIDECHAIN_SHAPE,
 		    [UNPATCHED_COMPRESSOR_THRESHOLD] = STRING_FOR_THRESHOLD,
+		    [UNPATCHED_LPF_FORMANT_TABLE] = STRING_FOR_FORMANT_TABLE,
+		    [UNPATCHED_HPF_FORMANT_TABLE] = STRING_FOR_FORMANT_TABLE,
+		    [UNPATCHED_CZ_SHAPE_0] = STRING_FOR_CZ_SHAPE,
+		    [UNPATCHED_CZ_SHAPE_1] = STRING_FOR_CZ_SHAPE,
 		    [UNPATCHED_ARP_GATE] = STRING_FOR_ARP_GATE_MENU_TITLE,
 		    [UNPATCHED_ARP_RHYTHM] = STRING_FOR_ARP_RHYTHM_MENU_TITLE,
 		    [UNPATCHED_ARP_SEQUENCE_LENGTH] = STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE,
@@ -302,6 +381,7 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		using enum UnpatchedSound;
 		static l10n::String const NAMES[UNPATCHED_SOUND_MAX_NUM - unc] = {
 		    [UNPATCHED_PORTAMENTO - unc] = STRING_FOR_PORTAMENTO,
+		    [UNPATCHED_HYPERSAW_DRIFT - unc] = STRING_FOR_DRIFT,
 		};
 		return l10n::get(NAMES[p - unc]);
 	}
@@ -375,6 +455,9 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		switch (static_cast<UnpatchedSound>(param - UNPATCHED_START)) {
 		case UNPATCHED_PORTAMENTO:
 			return "portamento";
+
+		case UNPATCHED_HYPERSAW_DRIFT:
+			return "hypersawDrift";
 
 		default:
 		    // Fall through to the other param kind handling
@@ -462,6 +545,21 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case UNPATCHED_BITCRUSHING:
 			return "bitcrushAmount";
+
+		case UNPATCHED_SATURATION:
+			return "saturationAmount";
+
+		case UNPATCHED_LPF_FORMANT_TABLE:
+			return "lpfFormantTable";
+
+		case UNPATCHED_HPF_FORMANT_TABLE:
+			return "hpfFormantTable";
+
+		case UNPATCHED_CZ_SHAPE_0:
+			return "osc0CzShape";
+
+		case UNPATCHED_CZ_SHAPE_1:
+			return "osc1CzShape";
 
 		case UNPATCHED_MOD_FX_OFFSET:
 			return "modFXOffset";

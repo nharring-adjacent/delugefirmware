@@ -81,6 +81,9 @@ public:
 	std::array<uint32_t, kNumSources> sourceWaveIndexesLastTime;
 
 	int32_t filterGainLastTime;
+	q31_t latchedLpfFormantTable;
+	q31_t latchedHpfFormantTable;
+	CzShape latchedCzShape[kNumSources];
 	bool doneFirstRender;
 	bool previouslyIgnoredNoteOff;
 
@@ -92,9 +95,9 @@ public:
 
 	uint32_t getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::params::Local param);
 	void setAsUnassigned(ModelStackWithSoundFlags* modelStack, bool deletingSong = false);
-	bool render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples,
-	            bool soundRenderingInStereo, bool applyingPanAtVoiceLevel, uint32_t sourcesChanged, bool doLPF,
-	            bool doHPF, int32_t externalPitchAdjust);
+	bool render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples, bool stereoBuffer,
+	            bool applyingPanAtVoiceLevel, uint32_t sourcesChanged, bool doLPF, bool doHPF,
+	            int32_t externalPitchAdjust);
 
 	void calculatePhaseIncrements(ModelStackWithSoundFlags* modelStack);
 	bool sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, MarkerType markerType);

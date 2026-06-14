@@ -123,7 +123,7 @@ const uint32_t mutePadActionUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_AUDITION
 
 const uint32_t verticalScrollUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_AUDITIONING, UI_MODE_RECORD_COUNT_IN, 0};
 
-constexpr int32_t kNumNonGlobalParamsForAutomation = 83;
+constexpr int32_t kNumNonGlobalParamsForAutomation = 87;
 constexpr int32_t kNumGlobalParamsForAutomation = 39;
 
 // synth and kit rows FX - sorted in the order that Parameters are scrolled through on the display
@@ -231,6 +231,10 @@ const std::array<std::pair<params::Kind, ParamType>, kNumNonGlobalParamsForAutom
     // Noise
     {params::Kind::PATCHED, params::LOCAL_NOISE_VOLUME},
     // Portamento
+    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_LPF_FORMANT_TABLE},
+    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_HPF_FORMANT_TABLE},
+    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_CZ_SHAPE_0},
+    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_CZ_SHAPE_1},
     {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO},
     // Stutter Rate
     {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_STUTTER_RATE},

@@ -41,6 +41,10 @@ const PatchSource sourceMenuContents[] = {
     PatchSource::NOTE,
     PatchSource::SIDECHAIN,
     PatchSource::RANDOM,
+    PatchSource::BUS_A,
+    PatchSource::BUS_B,
+    PatchSource::BUS_C,
+    PatchSource::BUS_D,
     PatchSource::X,
     PatchSource::Y,
     PatchSource::AFTERTOUCH,
@@ -159,6 +163,22 @@ void SourceSelection::drawValue() {
 
 	case PatchSource::RANDOM:
 		text = STRING_FOR_PATCH_SOURCE_RANDOM;
+		break;
+
+	case PatchSource::BUS_A:
+		text = STRING_FOR_PATCH_SOURCE_BUS_A;
+		break;
+
+	case PatchSource::BUS_B:
+		text = STRING_FOR_PATCH_SOURCE_BUS_B;
+		break;
+
+	case PatchSource::BUS_C:
+		text = STRING_FOR_PATCH_SOURCE_BUS_C;
+		break;
+
+	case PatchSource::BUS_D:
+		text = STRING_FOR_PATCH_SOURCE_BUS_D;
 		break;
 
 	case PatchSource::AFTERTOUCH:

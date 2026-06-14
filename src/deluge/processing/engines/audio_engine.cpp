@@ -165,7 +165,7 @@ int32_t numSamplesLastTime = 0;
 uint32_t nextVoiceState = 1;
 bool renderInStereo = true;
 bool bypassCulling = false;
-bool audioRoutineLocked = false;
+volatile bool audioRoutineLocked = false;
 uint32_t audioSampleTimer = 0;
 uint32_t i2sTXBufferPos;
 uint32_t i2sRXBufferPos;
@@ -184,6 +184,12 @@ uint16_t lastRoutineTime;
 
 alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> renderingMemory;
 alignas(CACHE_LINE_SIZE) std::array<int32_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> reverbMemory;
+/// Per-Sound voice-mix scratch. Shared workspace, only valid for the duration of a single
+/// Sound::render() call. Today this is safe because Sounds are rendered serially within
+/// one AudioEngine::routine() window. Adding parallel per-Sound rendering would require
+/// making this per-task (e.g. one buffer per render thread / scheduler slot).
+alignas(CACHE_LINE_SIZE) std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
+alignas(CACHE_LINE_SIZE) std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> trackRenderMemory;
 
 StereoSample* renderingBufferOutputPos = renderingMemory.begin();
 StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
@@ -198,6 +204,10 @@ uint32_t saddr;
 
 deluge::fast_vector<Sound*> sounds;
 TaskID routine_task_id = -1;
+
+uint32_t audioBlockSequence = 0;
+std::array<InternalBus, kNumInternalBusses> internalBusses;
+std::array<int32_t, kNumInternalBusses> internalBusPeaks;
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
 void init() {
@@ -604,6 +614,29 @@ void renderAudio(size_t numSamples) {
 
 	memset(&renderingMemory, 0, renderingBuffer.size_bytes());
 	memset(&reverbMemory, 0, reverbBuffer.size_bytes());
+
+	// Calculate peaks for modulation (using the slot that was just completed)
+	uint32_t prevSlot = audioBlockSequence & 3;
+	for (int i = 0; i < kNumInternalBusses; i++) {
+		auto& busBuf = internalBusses[i].slots[prevSlot];
+		int32_t peak = 0;
+		for (size_t j = 0; j < numSamples; j++) {
+			int32_t absL = busBuf[j].l < 0 ? -busBuf[j].l : busBuf[j].l;
+			int32_t absR = busBuf[j].r < 0 ? -busBuf[j].r : busBuf[j].r;
+			if (absL > peak)
+				peak = absL;
+			if (absR > peak)
+				peak = absR;
+		}
+		internalBusPeaks[i] = peak;
+	}
+
+	// Update sequence and clear current bus slots
+	audioBlockSequence++;
+	uint32_t currentSlot = audioBlockSequence & 3;
+	for (int i = 0; i < kNumInternalBusses; i++) {
+		memset(internalBusses[i].slots[currentSlot].data(), 0, numSamples * sizeof(StereoSample));
+	}
 
 	if (sideChainHitPending != 0) {
 		timeLastSideChainHit = audioSampleTimer;
@@ -1218,6 +1251,9 @@ void dumpAudioLog() {
 	uint16_t currentTime = *TCNT[TIMER_SYSTEM_FAST];
 	uint16_t timePassedA = (uint16_t)currentTime - lastRoutineTime;
 	uint32_t timePassedUSA = fastTimerCountToUS(timePassedA);
+	// Threshold for emitting a dump. 2500us is the deadline-miss threshold (only fires when the
+	// audio routine is actually running long). Drop to ~500us temporarily for active investigation
+	// — captures routines under normal load without drowning the sysex link.
 	if (timePassedUSA > (2500)) {
 
 		D_PRINTLN("Audio log dump");

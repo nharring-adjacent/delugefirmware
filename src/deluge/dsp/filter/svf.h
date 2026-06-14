@@ -26,7 +26,9 @@ class SVFilter : public Filter<SVFilter> {
 public:
 	SVFilter() = default;
 	// returns a compensatory gain value
-	q31_t setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain);
+	q31_t setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain,
+	                uint32_t pitch = 0, int32_t modulatorBusIndex = -1, int32_t release = 0,
+	                int32_t audioModBusIndex = -1, int32_t audioModAmount = 0);
 	void doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrememt);
 	void doFilterStereo(q31_t* startSample, q31_t* endSample);
 	void resetFilter() {

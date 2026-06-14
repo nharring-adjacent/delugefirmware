@@ -51,9 +51,13 @@ const int16_t resonanceLimitTable[] = {
 };
 
 q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode lpfmode, q31_t lpfMorph,
-                                q31_t filterGain) {
+                                q31_t filterGain, uint32_t pitch, int32_t modulatorBusIndex, int32_t release,
+                                int32_t audioModBusIndex, int32_t audioModAmount) {
 	lpfMode = lpfmode;
 	morph = lpfMorph;
+	audioModBusIndex_ = audioModBusIndex;
+	audioModAmount_ = audioModAmount;
+	lpfFrequency_ = lpfFrequency;
 	// Hot transistor ladder - needs oversampling and stuff
 	if (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE) {
 
@@ -172,25 +176,69 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 }
 
 [[gnu::hot]] void LpLadderFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
+	AudioEngine::logAction("Filter:LpLadder-mono");
+
+	// Get modulator audio from bus
+	const StereoSample* modBuf = nullptr;
+	if (audioModBusIndex_ >= 0 && audioModBusIndex_ < AudioEngine::kNumInternalBusses) {
+		uint32_t prevSlot = (AudioEngine::audioBlockSequence - 1) & 3;
+		modBuf = AudioEngine::internalBusses[audioModBusIndex_].slots[prevSlot].data();
+	}
 
 	// Half ladder
 	if (lpfMode == FilterMode::TRANSISTOR_12DB) {
-
 		q31_t* currentSample = startSample;
+		int32_t i = 0;
 		do {
+			if (modBuf) {
+				q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+				            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+				q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+				curveFrequency(modulatedFreq);
+				moveability = std::max(fc, (q31_t)4317840);
+				int32_t moveabilityNegative = moveability - 1073741824;
+				lpf2Feedback = multiply_32x32_rshift32_rounded(moveabilityNegative, divideBy1PlusTannedFrequency) << 1;
+				lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+				divideByTotalMoveabilityAndProcessedResonance =
+				    (int64_t)67108864 * 1073741824
+				    / (67108864
+				       + multiply_32x32_rshift32_rounded(
+				           processedResonance,
+				           multiply_32x32_rshift32_rounded(moveabilityNegative,
+				                                           multiply_32x32_rshift32_rounded(moveability, moveability))));
+			}
 			*currentSample = do12dBLPFOnSample(*currentSample, l);
 			currentSample += sampleIncrement;
+			i++;
 		} while (currentSample < endSample);
 	}
 
 	// Full ladder (regular)
 	else if (lpfMode == FilterMode::TRANSISTOR_24DB) {
-
 		q31_t* currentSample = startSample;
+		int32_t i = 0;
 		do {
+			if (modBuf) {
+				q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+				            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+				q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+				curveFrequency(modulatedFreq);
+				moveability = std::max(fc, (q31_t)4317840);
+				lpf3Feedback = multiply_32x32_rshift32_rounded(divideBy1PlusTannedFrequency, moveability);
+				lpf2Feedback = multiply_32x32_rshift32_rounded(lpf3Feedback, moveability) << 1;
+				lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+				int32_t onePlusThing =
+				    67108864
+				    + (multiply_32x32_rshift32_rounded(
+				        moveability, multiply_32x32_rshift32_rounded(
+				                         moveability, multiply_32x32_rshift32_rounded(
+				                                          moveability, multiply_32x32_rshift32_rounded(
+				                                                           moveability, processedResonance)))));
+				divideByTotalMoveabilityAndProcessedResonance = (q31_t)(72057594037927936.0 / (double)onePlusThing);
+			}
 			*currentSample = do24dBLPFOnSample(*currentSample, l);
-
 			currentSample += sampleIncrement;
+			i++;
 		} while (currentSample < endSample);
 	}
 
@@ -199,70 +247,132 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 		constexpr int32_t extraSaturationDrive = 1;
 		if (doOversampling) {
 			q31_t* currentSample = startSample;
+			int32_t i = 0;
 			do {
-				// Linear interpolation works surprisingly well here - it doesn't lead to audible aliasing. But its big
-				// problem is that it kills the highest frequencies, which is especially noticeable when resonance is
-				// low. This is because it'll turn all your high sine waves into triangles whose fundamental is lower in
-				// amplitude. Now, if we immediately downsampled that again with no filtering, no problem, because those
-				// new really high harmonics that make it triangular are still there. But after running it through the
-				// ladder filter, those get doubly filtered out, leaving just the reduced-amplitude (fundamental) sine
-				// waves where our old ones were. So instead, we need to do just a little bit more and take one extra,
-				// previous sample into account in our interpolation. This is enough to make the HF loss inaudible
-				// - although we can still see it on the spectrum analysis.
-
-				// Insanely just doubling up our input values to oversample works better than fancy 3-sample
-				// interpolation. And even, making our "interpolated" sample just a 0 and doubling the amplitude of the
-				// actual sample works very nearly as well as this, but gives a little bit more aliasing on high notes
-				// fed in.
-
+				if (modBuf) {
+					q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+					            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+					q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+					curveFrequency(modulatedFreq);
+					moveability = std::max(fc, (q31_t)4317840);
+					lpf3Feedback = multiply_32x32_rshift32_rounded(divideBy1PlusTannedFrequency, moveability);
+					lpf2Feedback = multiply_32x32_rshift32_rounded(lpf3Feedback, moveability) << 1;
+					lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+					int32_t onePlusThing =
+					    67108864
+					    + (multiply_32x32_rshift32_rounded(
+					        moveability, multiply_32x32_rshift32_rounded(
+					                         moveability, multiply_32x32_rshift32_rounded(
+					                                          moveability, multiply_32x32_rshift32_rounded(
+					                                                           moveability, processedResonance)))));
+					divideByTotalMoveabilityAndProcessedResonance = (q31_t)(72057594037927936.0 / (double)onePlusThing);
+				}
 				doDriveLPFOnSample(*currentSample, l);
-
-				// Crude downsampling - just take every second sample, with no anti-aliasing filter. Works fine cos the
-				// ladder LPF filter takes care of lots of those high harmonics!
 				q31_t outputSampleToKeep = doDriveLPFOnSample(*currentSample, l);
-
-				// Only perform the final saturation stage on this one sample, which we want to keep
 				*currentSample = getTanHUnknown(outputSampleToKeep, 4);
-
 				currentSample += sampleIncrement;
+				i++;
 			} while (currentSample < endSample);
 		}
-
 		else {
 			q31_t* currentSample = startSample;
+			int32_t i = 0;
 			do {
+				if (modBuf) {
+					q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+					            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+					q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+					curveFrequency(modulatedFreq);
+					moveability = std::max(fc, (q31_t)4317840);
+					lpf3Feedback = multiply_32x32_rshift32_rounded(divideBy1PlusTannedFrequency, moveability);
+					lpf2Feedback = multiply_32x32_rshift32_rounded(lpf3Feedback, moveability) << 1;
+					lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+					int32_t onePlusThing =
+					    67108864
+					    + (multiply_32x32_rshift32_rounded(
+					        moveability, multiply_32x32_rshift32_rounded(
+					                         moveability, multiply_32x32_rshift32_rounded(
+					                                          moveability, multiply_32x32_rshift32_rounded(
+					                                                           moveability, processedResonance)))));
+					divideByTotalMoveabilityAndProcessedResonance = (q31_t)(72057594037927936.0 / (double)onePlusThing);
+				}
 				q31_t outputSampleToKeep = doDriveLPFOnSample(*currentSample, l);
 				*currentSample = getTanHUnknown(outputSampleToKeep, 4);
-
 				currentSample += sampleIncrement;
+				i++;
 			} while (currentSample < endSample);
 		}
 	}
 }
 [[gnu::hot]] void LpLadderFilter::doFilterStereo(q31_t* startSample, q31_t* endSample) {
+	AudioEngine::logAction("Filter:LpLadder-stereo");
+
+	const StereoSample* modBuf = nullptr;
+	if (audioModBusIndex_ >= 0 && audioModBusIndex_ < AudioEngine::kNumInternalBusses) {
+		uint32_t prevSlot = (AudioEngine::audioBlockSequence - 1) & 3;
+		modBuf = AudioEngine::internalBusses[audioModBusIndex_].slots[prevSlot].data();
+	}
 
 	// Half ladder
 	if (lpfMode == FilterMode::TRANSISTOR_12DB) {
-
 		q31_t* currentSample = startSample;
+		int32_t i = 0;
 		do {
+			if (modBuf) {
+				q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+				            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+				q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+				curveFrequency(modulatedFreq);
+				moveability = std::max(fc, (q31_t)4317840);
+				int32_t moveabilityNegative = moveability - 1073741824;
+				lpf2Feedback = multiply_32x32_rshift32_rounded(moveabilityNegative, divideBy1PlusTannedFrequency) << 1;
+				lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+				divideByTotalMoveabilityAndProcessedResonance =
+				    (int64_t)67108864 * 1073741824
+				    / (67108864
+				       + multiply_32x32_rshift32_rounded(
+				           processedResonance,
+				           multiply_32x32_rshift32_rounded(moveabilityNegative,
+				                                           multiply_32x32_rshift32_rounded(moveability, moveability))));
+			}
 			*currentSample = do12dBLPFOnSample(*currentSample, l);
 			currentSample += 1;
 			*currentSample = do12dBLPFOnSample(*currentSample, r);
 			currentSample += 1;
+			i++;
 		} while (currentSample < endSample);
 	}
 
 	// Full ladder (regular)
 	else if (lpfMode == FilterMode::TRANSISTOR_24DB) {
 		q31_t* currentSample = startSample;
+		int32_t i = 0;
 		do {
+			if (modBuf) {
+				q31_t mod = (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].l >> 1)
+				            + (modBuf[i & (SSI_TX_BUFFER_NUM_SAMPLES - 1)].r >> 1);
+				q31_t modulatedFreq = lpfFrequency_ + (multiply_32x32_rshift32(mod, audioModAmount_) << 2);
+				curveFrequency(modulatedFreq);
+				moveability = std::max(fc, (q31_t)4317840);
+				lpf3Feedback = multiply_32x32_rshift32_rounded(divideBy1PlusTannedFrequency, moveability);
+				lpf2Feedback = multiply_32x32_rshift32_rounded(lpf3Feedback, moveability) << 1;
+				lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
+				int32_t onePlusThing =
+				    67108864
+				    + (multiply_32x32_rshift32_rounded(
+				        moveability, multiply_32x32_rshift32_rounded(
+				                         moveability, multiply_32x32_rshift32_rounded(
+				                                          moveability, multiply_32x32_rshift32_rounded(
+				                                                           moveability, processedResonance)))));
+				divideByTotalMoveabilityAndProcessedResonance = (q31_t)(72057594037927936.0 / (double)onePlusThing);
+			}
 			*currentSample = do24dBLPFOnSample(*currentSample, l);
 
 			currentSample += 1;
 			*currentSample = do24dBLPFOnSample(*currentSample, r);
 
 			currentSample += 1;
+			i++;
 		} while (currentSample < endSample);
 	}
 

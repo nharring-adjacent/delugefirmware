@@ -25,6 +25,7 @@
 #include "memory/object_pool.h"
 #include "model/output.h"
 #include "util/containers.h"
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -131,9 +132,16 @@ class Reverb;
  */
 
 /// For advanced debugging printouts.
+/// Set to 1 to enable per-stage timing capture via AudioEngine::logAction(...) calls scattered
+/// through the DSP path. Dump threshold lives in audio_engine.cpp's dumpAudioLog() — the
+/// deadline-miss threshold is 2500us; lower it (e.g. to 500us) temporarily to capture routines
+/// under normal load when actively investigating perf, then restore both before shipping.
 #define DO_AUDIO_LOG 0
 
 namespace AudioEngine {
+// When DO_AUDIO_LOG=0 (the default) `logAudioAction` has an empty body; with LTO enabled for
+// release/relwithdebinfo, the call gets inlined away. For Debug builds you'd pay the call
+// overhead, but Debug doesn't run with audio-perf scrutiny anyway.
 #define logAction(string) logAudioAction(string, __FILE__, __LINE__)
 
 using VoicePool = deluge::memory::ObjectPool<Voice, deluge::memory::fast_allocator>;
@@ -197,7 +205,7 @@ extern uint32_t i2sTXBufferPos;
 extern uint32_t i2sRXBufferPos;
 extern int32_t cpuDireness;
 extern InputMonitoringMode inputMonitoringMode;
-extern bool audioRoutineLocked;
+extern volatile bool audioRoutineLocked;
 extern bool routineBeenCalled;
 extern uint8_t numHopsEndedThisRoutineCall;
 extern SideChain reverbSidechain;
@@ -217,7 +225,24 @@ extern int32_t sizeLastSideChainHit;
 extern StereoFloatSample approxRMSLevel;
 extern AbsValueFollower envelopeFollower;
 extern TaskID routine_task_id;
+extern std::array<q31_t, 2 * SSI_TX_BUFFER_NUM_SAMPLES> soundVoiceMixMemory;
+extern std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> trackRenderMemory;
 void feedReverbBackdoorForGrain(int index, q31_t value);
+
+/// @brief Global sequence counter for internal audio busses.
+/// Incremented at the start of every 128-sample block.
+extern uint32_t audioBlockSequence;
+
+/// @brief Internal audio buses.
+/// Each bus consists of 4 ring-buffer slots (inspired by LMAX Disruptor) to allow
+/// for deterministic 1-block delay and 100% safe feedback loops.
+/// Aligned to cache line for optimal NEON throughput.
+struct InternalBus {
+	alignas(CACHE_LINE_SIZE) std::array<std::array<StereoSample, SSI_TX_BUFFER_NUM_SAMPLES>, 4> slots;
+};
+constexpr int kNumInternalBusses = 4;
+extern std::array<InternalBus, kNumInternalBusses> internalBusses;
+extern std::array<int32_t, kNumInternalBusses> internalBusPeaks;
 
 /// returns whether a voice is allowed to start right now - otherwise it should be deferred to the next tick
 bool allowedToStartVoice();

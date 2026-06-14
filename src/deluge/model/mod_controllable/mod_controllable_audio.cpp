@@ -67,6 +67,8 @@ ModControllableAudio::ModControllableAudio() {
 
 	// Saturation
 	clippingAmount = 0;
+	lastSaturationTanHWorkingValue[0] = 2147483648;
+	lastSaturationTanHWorkingValue[1] = 2147483648;
 
 	SyncLevel syncLevel;
 	Song* song = preLoadedSong;
@@ -134,6 +136,12 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 	unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_BITCRUSHING].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_SATURATION].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_LPF_FORMANT_TABLE].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_HPF_FORMANT_TABLE].setCurrentValueBasicForSetup(-2147483648);
+
+	unpatchedParams->params[params::UNPATCHED_CZ_SHAPE_0].setCurrentValueBasicForSetup(-2147483648);
+	unpatchedParams->params[params::UNPATCHED_CZ_SHAPE_1].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
@@ -301,6 +309,20 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 
 		else {
 			bitCrushMaskForSRR = 0xFFFFFFFF << (18 + (positivePreset));
+		}
+	}
+
+	// Saturation ------------------------------------------------------------------------------
+	int32_t saturationValue = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SATURATION);
+	if (saturationValue > -2147483648) {
+		uint32_t saturationAmount = (uint32_t)(saturationValue + 2147483648) >> 28; // 0 to 15
+		if (saturationAmount > 0) {
+			for (StereoSample& sample : buffer) {
+				sample.l = getTanHAntialiased(sample.l, &lastSaturationTanHWorkingValue[0], saturationAmount)
+				           << saturationAmount;
+				sample.r = getTanHAntialiased(sample.r, &lastSaturationTanHWorkingValue[1], saturationAmount)
+				           << saturationAmount;
+			}
 		}
 	}
 
@@ -1443,25 +1465,43 @@ char const* ModControllableAudio::getLPFModeDisplayName() {
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:
 		return l10n::get(STRING_FOR_SVF_NOTCH);
+	case FilterMode::FORMANT:
+		return l10n::get(STRING_FOR_FORMANT);
+	case FilterMode::COMB:
+		return l10n::get(STRING_FOR_COMB);
+	case FilterMode::PHASER:
+		return l10n::get(STRING_FOR_PHASER);
 	default:
 		return l10n::get(STRING_FOR_NONE);
 	}
 }
 
 void ModControllableAudio::switchHPFMode() {
-	// this works fine, the offset to the first hpf doesn't matter with the modulus
-	hpfMode = static_cast<FilterMode>((util::to_underlying(hpfMode) + 1) % kNumHPFModes + kFirstHPFMode);
+	// Walk the explicit HPF mode list — old `(enum + 1) % kNumHPFModes + kFirstHPFMode` only
+	// worked while HPF modes were contiguous in the FilterMode enum, which is no longer true.
+	for (int32_t i = 0; i < kNumHPFModes; ++i) {
+		if (kHpfModes[i] == hpfMode) {
+			hpfMode = kHpfModes[(i + 1) % kNumHPFModes];
+			return;
+		}
+	}
+	hpfMode = kHpfModes[0];
 }
 
 // for future use with FM
 void ModControllableAudio::switchHPFModeWithOff() {
-	switch (hpfMode) {
-	case FilterMode::OFF:
-		hpfMode = firstHPFMode;
-		break;
-	default:
-		hpfMode = static_cast<FilterMode>((util::to_underlying(hpfMode) + 1));
+	if (hpfMode == FilterMode::OFF) {
+		hpfMode = kHpfModes[0];
+		return;
 	}
+	for (int32_t i = 0; i < kNumHPFModes; ++i) {
+		if (kHpfModes[i] == hpfMode) {
+			// Cycle through real modes, then OFF, then back to the first.
+			hpfMode = (i + 1 < kNumHPFModes) ? kHpfModes[i + 1] : FilterMode::OFF;
+			return;
+		}
+	}
+	hpfMode = kHpfModes[0];
 }
 
 char const* ModControllableAudio::getHPFModeDisplayName() {
@@ -1473,6 +1513,10 @@ char const* ModControllableAudio::getHPFModeDisplayName() {
 		return l10n::get(STRING_FOR_SVF_BAND);
 	case FilterMode::SVF_NOTCH:
 		return l10n::get(STRING_FOR_SVF_NOTCH);
+	case FilterMode::FORMANT:
+		return l10n::get(STRING_FOR_FORMANT);
+	case FilterMode::PHASER:
+		return l10n::get(STRING_FOR_PHASER);
 	default:
 		return l10n::get(STRING_FOR_NONE);
 	}

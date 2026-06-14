@@ -16,6 +16,7 @@
  */
 #pragma once
 #include "gui/menu_item/unpatched_param.h"
+#include "gui/menu_item/value_scaling.h"
 #include "gui/ui/sound_editor.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -33,6 +34,15 @@ public:
 	[[nodiscard]] int32_t getMinValue() const override { return 0; }
 	[[nodiscard]] int32_t getMaxValue() const override { return kMaxPresetArpRhythm; }
 
+	void readCurrentValue() override {
+		this->setValue(computeCurrentValueForRhythmStandard(
+		    soundEditor.currentParamManager->getUnpatchedParamSet()->getValue(getP())));
+	}
+
+protected:
+	int32_t getFinalValue() override { return computeFinalValueForRhythmStandard(this->getValue()); }
+
+public:
 	void drawValue() override { display->setScrollingText(arpRhythmPatternNames[this->getValue()]); }
 
 	void drawInteger(int32_t textWidth, int32_t textHeight, int32_t yPixel) override {

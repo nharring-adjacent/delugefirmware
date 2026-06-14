@@ -39,6 +39,9 @@ static void midiAndGateOutputTimerInterrupt(uint32_t int_sense) {
 
 uint32_t triggerClockRisingEdgeTimes[TRIGGER_CLOCK_INPUT_NUM_TIMES_STORED];
 
+// SPSC counters: producer is this ISR, consumer is PlaybackHandler::routine on the foreground task.
+// Accessed via __atomic_* builtins on both sides for proper acquire/release ordering across the
+// ISR boundary. Plain uint32_t storage keeps C/C++ access uniform.
 uint32_t triggerClockRisingEdgesReceived = 0;
 uint32_t triggerClockRisingEdgesProcessed = 0;
 
@@ -47,11 +50,12 @@ static void triggerClockInputHandler(uint32_t sense) {
 
 	R_INTC_Disable(IRQ_INTERRUPT_0 + 6);
 
-	triggerClockRisingEdgeTimes[triggerClockRisingEdgesReceived & (TRIGGER_CLOCK_INPUT_NUM_TIMES_STORED - 1)] =
+	uint32_t idx = __atomic_load_n(&triggerClockRisingEdgesReceived, __ATOMIC_RELAXED);
+	triggerClockRisingEdgeTimes[idx & (TRIGGER_CLOCK_INPUT_NUM_TIMES_STORED - 1)] =
 	    DMACnNonVolatile(SSI_TX_DMA_CHANNEL).CRSA_n; // Reading this not as volatile works fine
 
 	// uartPrintln("int");
-	triggerClockRisingEdgesReceived++;
+	__atomic_store_n(&triggerClockRisingEdgesReceived, idx + 1, __ATOMIC_RELEASE);
 
 	clearIRQInterrupt(6);
 

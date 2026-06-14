@@ -182,10 +182,15 @@ enum UnpatchedShared : ParamType {
 	UNPATCHED_TREBLE_FREQ,
 	UNPATCHED_SAMPLE_RATE_REDUCTION,
 	UNPATCHED_BITCRUSHING,
+	UNPATCHED_SATURATION,
 	UNPATCHED_MOD_FX_OFFSET,
 	UNPATCHED_MOD_FX_FEEDBACK,
 	UNPATCHED_SIDECHAIN_SHAPE,
 	UNPATCHED_COMPRESSOR_THRESHOLD,
+	UNPATCHED_LPF_FORMANT_TABLE,
+	UNPATCHED_HPF_FORMANT_TABLE,
+	UNPATCHED_CZ_SHAPE_0,
+	UNPATCHED_CZ_SHAPE_1,
 	// Arp
 	UNPATCHED_FIRST_ARP_PARAM,
 	UNPATCHED_ARP_GATE = UNPATCHED_FIRST_ARP_PARAM,
@@ -211,6 +216,7 @@ enum UnpatchedShared : ParamType {
 /// Unpatched params which are only used for Sounds
 enum UnpatchedSound : ParamType {
 	UNPATCHED_PORTAMENTO = UNPATCHED_NUM_SHARED,
+	UNPATCHED_HYPERSAW_DRIFT,
 	UNPATCHED_SOUND_MAX_NUM,
 };
 
@@ -275,9 +281,12 @@ bool isPatchCableShortcut(int32_t xDisplay, int32_t yDisplay);
 void getPatchCableFromShortcut(int32_t xDisplay, int32_t yDisplay, ParamDescriptor* paramDescriptor);
 
 char const* getPatchedParamDisplayName(int32_t p);
+char const* getPatchedParamDisplayName(int32_t p, ModControllableAudio* modControllableAudio);
 /// Get the short version of a param name, for use in the OLED mod matrix display (maximum 10 characters)
 char const* getPatchedParamShortName(ParamType type);
+char const* getPatchedParamShortName(ParamType type, ModControllableAudio* modControllableAudio);
 char const* getParamDisplayName(Kind kind, int32_t p);
+char const* getParamDisplayName(Kind kind, int32_t p, ModControllableAudio* modControllableAudio);
 
 bool paramNeedsLPF(ParamType p, bool fromAutomation);
 

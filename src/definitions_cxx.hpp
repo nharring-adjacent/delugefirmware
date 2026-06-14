@@ -311,6 +311,10 @@ enum class PatchSource : uint8_t {
 	VELOCITY,
 	NOTE,
 	RANDOM,
+	BUS_A,
+	BUS_B,
+	BUS_C,
+	BUS_D,
 	NONE,
 
 	// Used for shortcuts
@@ -371,17 +375,39 @@ enum class OscType : uint8_t {
 	ANALOG_SQUARE,
 	SAW,
 	ANALOG_SAW_2,
+	PHASE_DISTORTION,
+	WAVEFOLDER,
 	WAVETABLE,
+	HYPERSAW,
+	SUPERSAW,
+	VOSIM,
+	WALSH,
 	SAMPLE,
 	DX7,
 	INPUT_L,
 	INPUT_R,
 	INPUT_STEREO,
+	BUS_A,
+	BUS_B,
+	BUS_C,
+	BUS_D,
 };
 
 constexpr OscType kLastRingmoddableOscType = OscType::WAVETABLE;
 constexpr int32_t kNumOscTypesRingModdable = util::to_underlying(kLastRingmoddableOscType) + 1;
-constexpr int32_t kNumOscTypes = util::to_underlying(OscType::INPUT_STEREO) + 1;
+constexpr int32_t kNumOscTypes = util::to_underlying(OscType::BUS_D) + 1;
+
+// Casio CZ-style phase-distortion shape selector. Stored per Source when oscType == PHASE_DISTORTION.
+enum class CzShape : uint8_t {
+	SAW,
+	SQUARE,
+	PULSE,
+	SINE_PULSE,
+	RESO_SAW,
+	RESO_TRI,
+	RESO_TRAP,
+};
+constexpr int32_t kNumCzShapes = util::to_underlying(CzShape::RESO_TRAP) + 1;
 
 /** Integer index into Sound::lfoConfig[].
  *
@@ -423,9 +449,10 @@ enum class ModFXType : uint8_t {
 	CHORUS_STEREO,
 	WARBLE,
 	DIMENSION,
-	GRAIN, // Look below if you want to add another one
+	GRAIN,
+	FREQ_SHIFT, // Look below if you want to add another one
 };
-constexpr int32_t kNumModFXTypes = util::to_underlying(ModFXType::GRAIN) + 1;
+constexpr int32_t kNumModFXTypes = util::to_underlying(ModFXType::FREQ_SHIFT) + 1;
 
 enum class SynthMode : uint8_t {
 	SUBTRACTIVE,
@@ -549,6 +576,19 @@ enum class ArpNoteMode {
 	WALK3,
 	AS_PLAYED,
 	PATTERN,
+	// Iconic patterns inspired by classic synths (Oberheim Matrix-12, ARP 2600,
+	// Kurzweil K2000, Waldorf Microwave/XT). Order is append-only: do not
+	// reorder, since persistence is via string tag (see arpNoteModeToString
+	// in src/deluge/util/functions.cpp).
+	PENDULUM,      // Up-down ping-pong with no repeated endpoints (ARP / Oberheim)
+	CONVERGE,      // Outside-in pairs: lowest, highest, 2nd-lowest, 2nd-highest...
+	DIVERGE,       // Inside-out pairs starting from the middle
+	THIRDS_UP,     // Stride-by-two upwards; alternates parity each pass
+	THIRDS_DOWN,   // Stride-by-two downwards; alternates parity each pass
+	CASCADE,       // Multi-octave waterfall: starting offset shifts each octave
+	STACK_OCT,     // Each step plays the note + the same note one octave up
+	CHORD_BUILDER, // Progressively add notes to a chord (Kurzweil-style)
+	SAMPLE_HOLD,   // Random pitch held for several steps (ARP 2600 S&H)
 };
 
 enum class ArpOctaveMode {
@@ -1022,6 +1062,7 @@ enum KeyboardLayoutType : uint8_t {
 	KeyboardLayoutTypeChordLibrary,
 	KeyboardLayoutTypeDrums,
 	KeyboardLayoutTypeNorns,
+	KeyboardLayoutTypeProcessor,
 	KeyboardLayoutTypeMaxElement // Keep as boundary
 };
 

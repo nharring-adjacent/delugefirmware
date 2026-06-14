@@ -25,13 +25,47 @@ public:
 	WaveIndex(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1) {}
 
-	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
+	[[nodiscard]] std::string_view getName() const override {
+		const auto sound = static_cast<Sound*>(soundEditor.currentModControllable);
+		const auto& source = sound->sources[source_id_];
+		if (source.oscType == OscType::HYPERSAW) {
+			return l10n::getView(l10n::String::STRING_FOR_GRAIN_DENSITY_SHORT);
+		}
+		if (source.oscType == OscType::SUPERSAW) {
+			return l10n::getView(l10n::String::STRING_FOR_SIDE_MIX);
+		}
+		if (source.oscType == OscType::WAVEFOLDER) {
+			return l10n::getView(l10n::String::STRING_FOR_DC_OFFSET);
+		}
+		if (source.oscType == OscType::WAVETABLE) {
+			return l10n::getView(l10n::String::STRING_FOR_WAVE_POSITION);
+		}
+		return l10n::getView(name);
+	}
+
+	[[nodiscard]] std::string_view getTitle() const override {
+		const auto sound = static_cast<Sound*>(soundEditor.currentModControllable);
+		const auto& source = sound->sources[source_id_];
+		if (source.oscType == OscType::HYPERSAW || source.oscType == OscType::SUPERSAW
+		    || source.oscType == OscType::WAVEFOLDER || source.oscType == OscType::WAVETABLE) {
+			return getName();
+		}
+		return FormattedTitle::title();
+	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) override {
 		const auto sound = static_cast<Sound*>(modControllable);
 		auto& source = sound->sources[source_id_];
-		return sound->getSynthMode() != SynthMode::FM && source.oscType == OscType::WAVETABLE
-		       && source.hasAtLeastOneAudioFileLoaded();
+		if (sound->getSynthMode() == SynthMode::FM) {
+			return false;
+		}
+		// Wavetable position, hypersaw density, supersaw side mix and wavefolder DC offset all
+		// share this slot.
+		if (source.oscType == OscType::HYPERSAW || source.oscType == OscType::SUPERSAW
+		    || source.oscType == OscType::WAVEFOLDER) {
+			return true;
+		}
+		return source.oscType == OscType::WAVETABLE && source.hasAtLeastOneAudioFileLoaded();
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return SLIDER; }

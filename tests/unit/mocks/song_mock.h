@@ -15,6 +15,10 @@ public:
 		sessionClips.clear();
 		arrangementOnlyClips.clear();
 	}
+	void removeSessionClip(Clip* clip, int32_t index) {
+		(void)clip;
+		sessionClips.deleteAtIndex(index);
+	}
 	void getNoteLengthName(StringBuf& buffer, uint32_t noteLength, char const* notesString = "-notes",
 	                       bool clarifyPerColumn = false) const {
 		// TODO: extract getNoteLengthName() from Song, so we can test

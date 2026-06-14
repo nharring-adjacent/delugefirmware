@@ -42,7 +42,17 @@ public:
 	int32_t getLimitedDetentPosAndReset();
 	int8_t readPos() { return encPos.exchange(0, std::memory_order_relaxed); }
 	int8_t readDetentPos() { return detentPos.exchange(0, std::memory_order_relaxed); }
+	int8_t getPos() const { return encPos.load(std::memory_order_relaxed); }
 	int8_t getDetentPos() const { return detentPos.load(std::memory_order_relaxed); }
+	/// True iff interpretEncoders would consume something here on its next pass: detent encoders
+	/// only act on detentPos (encPos is dead state for them and may grow unboundedly without
+	/// being read), mod knobs only act on encPos.
+	bool hasPendingData() const {
+		if (doDetents) {
+			return detentPos.load(std::memory_order_relaxed) != 0;
+		}
+		return encPos.load(std::memory_order_relaxed) != 0;
+	}
 	/// just in case we have to backtrack because we can't actually action this yet, and this is somehow the least
 	/// insane way to deal with it
 	int8_t putDetentsBack(int8_t detents) { return detentPos.fetch_add(detents, std::memory_order_relaxed); }

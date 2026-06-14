@@ -1024,11 +1024,15 @@ void View::getParameterNameFromModEncoder(int32_t whichModEncoder, char* paramet
 				}
 			}
 
-			paramDisplayName.append(modulation::params::getPatchedParamShortName(modelStackWithParam->paramId));
+			paramDisplayName.append(modulation::params::getPatchedParamShortName(
+			    modelStackWithParam->paramId, (ModControllableAudio*)modelStackWithParam->modControllable));
 			strncpy(parameterName, paramDisplayName.c_str(), 29);
 		}
 		else {
-			strncpy(parameterName, getParamDisplayName(kind, modelStackWithParam->paramId), 29);
+			strncpy(parameterName,
+			        getParamDisplayName(kind, modelStackWithParam->paramId,
+			                            (ModControllableAudio*)modelStackWithParam->modControllable),
+			        29);
 		}
 	}
 }
@@ -1097,7 +1101,8 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 				parameter_name.append(sourceToStringShort(source2));
 				parameter_name.append("->");
 			}
-			parameter_name.append(modulation::params::getPatchedParamShortName(paramID));
+			parameter_name.append(modulation::params::getPatchedParamShortName(
+			    paramID, (ModControllableAudio*)activeModControllableModelStack.modControllable));
 		}
 		else if (isClipContext() && getCurrentOutputType() == OutputType::MIDI_OUT) {
 			MIDIInstrument* midiInstrument = (MIDIInstrument*)getCurrentOutput();
@@ -2213,6 +2218,20 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 		return;
 	}
 
+	// Same re-entrancy posture as navigateThroughPresetsForInstrumentClip below: cooperative
+	// scheduling + sdRoutineLock already serialise this today, but make the protection explicit
+	// so a future yield on a non-SD path can't get us into nested mutation of the song's output
+	// list.
+	static bool alreadyNavigating = false;
+	if (alreadyNavigating) {
+		return;
+	}
+	alreadyNavigating = true;
+	struct NavGuard {
+		bool& flag;
+		~NavGuard() { flag = false; }
+	} navGuard{alreadyNavigating};
+
 	actionLogger.deleteAllLogs(); // Can't undo past this!
 
 	// Work out availabilityRequirement. But we don't in this case need to think about whether the Output can be
@@ -2252,6 +2271,22 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
 		return;
 	}
+
+	// Re-entrancy guard. The cooperative scheduler + sdRoutineLock already prevent the encoder
+	// task from re-entering this function during the SD-heavy phases of doPresetNavigation /
+	// changeInstrument, but if any future yield is added on a non-SD path the static globals
+	// touched here (Browser::fileItems, currentSong's hibernation list, etc.) would be at risk.
+	// A static flag costs one byte and makes the protection explicit.
+	static bool alreadyNavigating = false;
+	if (alreadyNavigating) {
+		return;
+	}
+	alreadyNavigating = true;
+	// RAII so any early return below restores the flag automatically.
+	struct NavGuard {
+		bool& flag;
+		~NavGuard() { flag = false; }
+	} navGuard{alreadyNavigating};
 
 	int32_t oldSubMode = currentUIMode; // We may have been holding down a clip in Session View
 

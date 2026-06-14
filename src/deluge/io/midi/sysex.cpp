@@ -43,12 +43,19 @@ void Debug::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 
 	case 1:
 #ifdef ENABLE_SYSEX_LOAD
+		// Boost the MIDI task before processing the packet — even if THIS packet is rejected
+		// (e.g., fragmented and short, like the very first one of a session). Without this
+		// the engine doesn't speed up until firstPacket() accepts a valid 596-byte packet,
+		// but on bursty USB-MIDI hosts the first packet is often the one that fragments.
+		// Once boosted, subsequent packets arrive intact and the actual transfer proceeds.
+		boostTask(midiEngine.routine_task_id);
 		loadPacketReceived(data, len);
 #endif
 		break;
 
 	case 2:
 #ifdef ENABLE_SYSEX_LOAD
+		boostTask(midiEngine.routine_task_id);
 		loadCheckAndRun(data, len);
 #endif
 		break;

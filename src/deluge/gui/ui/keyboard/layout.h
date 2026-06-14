@@ -61,6 +61,8 @@ public:
 	/// Handle output
 	virtual void renderPads(RGB image[][kDisplayWidth + kSideBarWidth]) {}
 
+	virtual ActionResult timerCallback() { return ActionResult::DEALT_WITH; }
+
 	virtual void renderSidebarPads(RGB image[][kDisplayWidth + kSideBarWidth]) {
 		// Clean sidebar if function is not overwritten
 		for (int32_t y = 0; y < kDisplayHeight; y++) {

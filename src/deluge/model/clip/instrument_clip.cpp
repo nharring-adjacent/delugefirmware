@@ -19,6 +19,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
+#include "gui/ui/keyboard/layout/column_controls.h" // kMin/kMaxIsomorphicRowInterval
+#include "gui/ui/keyboard/layout/in_key.h"          // kMin/kMaxInKeyRowInterval
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
@@ -80,6 +82,7 @@ InstrumentClip::InstrumentClip(Song* song) : Clip(ClipType::INSTRUMENT), noteRow
 	affectEntire = true;
 
 	inScaleMode = flashStorageCodeToScale(FlashStorage::defaultScale) != NO_SCALE;
+	chordStampMode = false;
 	onKeyboardScreen = false;
 
 	if (song) {
@@ -126,6 +129,7 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
 	inScaleMode = otherInstrumentClip->inScaleMode;
+	chordStampMode = otherInstrumentClip->chordStampMode;
 	wrapEditing = otherInstrumentClip->wrapEditing;
 	wrapEditLevel = otherInstrumentClip->wrapEditLevel;
 	yScroll = otherInstrumentClip->yScroll;
@@ -1683,6 +1687,11 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 	AudioEngine::routineWithClusterLoading();
 
+	// Save/restore so a nested caller that already holds the lock isn't silently unlocked when
+	// we exit. Today no path reaches here with the lock held, but the cost of being explicit is
+	// trivial and protects against future call-site changes; matches the pattern in
+	// playback_handler.cpp endPlayback().
+	bool oldAudioRoutineLocked = AudioEngine::audioRoutineLocked;
 	AudioEngine::audioRoutineLocked = true;
 
 	/* Further stuff to optimize in here:
@@ -1743,7 +1752,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	}
 
 	// Can safely call audio routine again now
-	AudioEngine::audioRoutineLocked = false;
+	AudioEngine::audioRoutineLocked = oldAudioRoutineLocked;
 	AudioEngine::bypassCulling = true;
 	AudioEngine::logAction("bypassing culling in change instrument");
 	AudioEngine::routineWithClusterLoading();
@@ -2296,6 +2305,9 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	writer.writeAttribute("clipName", name.get());
 	writer.writeAttribute("inKeyMode", inScaleMode);
+	if (chordStampMode) {
+		writer.writeAttribute("chordStampMode", 1);
+	}
 	writer.writeAttribute("yScroll", yScroll);
 	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scrollOffset);
 
@@ -2472,6 +2484,10 @@ someError:
 			inScaleMode = reader.readTagOrAttributeValueInt();
 		}
 
+		else if (!strcmp(tagName, "chordStampMode")) {
+			chordStampMode = reader.readTagOrAttributeValueInt();
+		}
+
 		else if (!strcmp(tagName, "instrumentPresetSlot")) {
 			int32_t slotHere = reader.readTagOrAttributeValueInt();
 			String slotChars;
@@ -2542,7 +2558,15 @@ someError:
 		}
 
 		else if (!strcmp(tagName, "keyboardRowInterval")) {
-			keyboardState.isomorphic.rowInterval = reader.readTagOrAttributeValueInt();
+			// Clamp at the boundary: precalculate() in keyboard/layout/isomorphic.cpp sizes its
+			// noteColours buffer for kMaxIsomorphicRowInterval, and the only other clamp lives in
+			// offsetPads(shiftEnabled=true) which we don't go through on load. A corrupt or
+			// future-version song file with a higher value would buffer-overflow on the first
+			// precalculate (i.e. as soon as the user opens KeyboardScreen).
+			using deluge::gui::ui::keyboard::layout::kMaxIsomorphicRowInterval;
+			using deluge::gui::ui::keyboard::layout::kMinIsomorphicRowInterval;
+			keyboardState.isomorphic.rowInterval =
+			    std::clamp(reader.readTagOrAttributeValueInt(), kMinIsomorphicRowInterval, kMaxIsomorphicRowInterval);
 		}
 
 		else if (!strcmp(tagName, "drumsScrollOffset")) {
@@ -2558,7 +2582,12 @@ someError:
 		}
 
 		else if (!strcmp(tagName, "inKeyRowInterval")) {
-			keyboardState.inKey.rowInterval = reader.readTagOrAttributeValueInt();
+			// Clamp at the boundary: see keyboardRowInterval above. Same buffer-overflow risk in
+			// KeyboardLayoutInKey::precalculate, sized for kMaxInKeyRowInterval.
+			using deluge::gui::ui::keyboard::layout::kMaxInKeyRowInterval;
+			using deluge::gui::ui::keyboard::layout::kMinInKeyRowInterval;
+			keyboardState.inKey.rowInterval =
+			    std::clamp(reader.readTagOrAttributeValueInt(), kMinInKeyRowInterval, kMaxInKeyRowInterval);
 		}
 
 		else if (!strcmp(tagName, "crossScreenEditLevel")) {

@@ -30,6 +30,7 @@
 #include "storage/storage_manager.h"
 #include "util/container/vector/named_thing_vector.h"
 #include "util/misc.h"
+#include <atomic>
 
 extern "C" {
 #include "RZA1/usb/r_usb_basic/src/driver/inc/r_usb_basic_define.h"
@@ -620,34 +621,46 @@ checkDevice:
 
 } // namespace MIDIDeviceManager
 
+// SPSC ring across an ISR boundary: bufferMessage runs on the foreground task,
+// consumeSendData runs from USB completion callbacks (ISR context). Use atomic_ref to get
+// proper acquire/release ordering on the head/tail indices while keeping the underlying
+// storage as plain uint32_t (the struct layout is shared with C-side USB driver code).
 void ConnectedUSBMIDIDevice::bufferMessage(uint32_t fullMessage) {
-	uint32_t queued = ringBufWriteIdx - ringBufReadIdx;
+	std::atomic_ref<uint32_t> writeIdxAtomic{ringBufWriteIdx};
+	std::atomic_ref<uint32_t> readIdxAtomic{ringBufReadIdx};
+
+	uint32_t writeIdx = writeIdxAtomic.load(std::memory_order_relaxed); // we own this end
+	uint32_t readIdx = readIdxAtomic.load(std::memory_order_acquire);   // pairs with consumer's release
+	uint32_t queued = writeIdx - readIdx;
 	if (queued > 16) {
 		if (!anyUSBSendingStillHappening[0]) {
 			midiEngine.flushUSBMIDIOutput();
 		}
-		queued = ringBufWriteIdx - ringBufReadIdx;
+		readIdx = readIdxAtomic.load(std::memory_order_acquire);
+		queued = writeIdx - readIdx;
 	}
 	if (queued > MIDI_SEND_BUFFER_LEN_RING) {
 		// TODO: show some error message
 		return;
 	}
 
-	sendDataRingBuf[ringBufWriteIdx & MIDI_SEND_RING_MASK] = fullMessage;
-	ringBufWriteIdx++;
+	sendDataRingBuf[writeIdx & MIDI_SEND_RING_MASK] = fullMessage;
+	writeIdxAtomic.store(writeIdx + 1, std::memory_order_release); // publishes the slot write
 
 	anythingInUSBOutputBuffer = true;
 }
 
 bool ConnectedUSBMIDIDevice::hasBufferedSendData() {
-	// must be the same unsigned type as ringBufWriteIdx/ringBufReadIdx
-	uint32_t queued = ringBufWriteIdx - ringBufReadIdx;
+	std::atomic_ref<uint32_t> writeIdxAtomic{ringBufWriteIdx};
+	std::atomic_ref<uint32_t> readIdxAtomic{ringBufReadIdx};
+	uint32_t queued = writeIdxAtomic.load(std::memory_order_acquire) - readIdxAtomic.load(std::memory_order_acquire);
 	return queued > 0;
 }
 
 int ConnectedUSBMIDIDevice::sendBufferSpace() {
-	// must be the same unsigned type as ringBufWriteIdx/ringBufReadIdx
-	uint32_t queued = ringBufWriteIdx - ringBufReadIdx;
+	std::atomic_ref<uint32_t> writeIdxAtomic{ringBufWriteIdx};
+	std::atomic_ref<uint32_t> readIdxAtomic{ringBufReadIdx};
+	uint32_t queued = writeIdxAtomic.load(std::memory_order_acquire) - readIdxAtomic.load(std::memory_order_acquire);
 	// each 4-byte MIDI-USB message contains 3 bytes of serial MIDI data
 	return (MIDI_SEND_BUFFER_LEN_RING - queued) * 3;
 }
@@ -656,7 +669,12 @@ int ConnectedUSBMIDIDevice::sendBufferSpace() {
 // moves data into the smaller "dataSendingNow" buffer where
 // it is ready to be used by the hardware driver.
 bool ConnectedUSBMIDIDevice::consumeSendData() {
-	uint32_t queued = ringBufWriteIdx - ringBufReadIdx;
+	std::atomic_ref<uint32_t> writeIdxAtomic{ringBufWriteIdx};
+	std::atomic_ref<uint32_t> readIdxAtomic{ringBufReadIdx};
+
+	uint32_t readIdx = readIdxAtomic.load(std::memory_order_relaxed);   // we own this end
+	uint32_t writeIdx = writeIdxAtomic.load(std::memory_order_acquire); // pairs with producer's release
+	uint32_t queued = writeIdx - readIdx;
 	if (queued == 0) {
 		return false;
 	}
@@ -675,9 +693,9 @@ bool ConnectedUSBMIDIDevice::consumeSendData() {
 
 	int32_t to_send = std::min(queued, max_size);
 	for (i = 0; i < to_send; i++) {
-		memcpy(dataSendingNow + (i * 4), &sendDataRingBuf[ringBufReadIdx & MIDI_SEND_RING_MASK], 4);
-		ringBufReadIdx++;
+		memcpy(dataSendingNow + (i * 4), &sendDataRingBuf[(readIdx + i) & MIDI_SEND_RING_MASK], 4);
 	}
+	readIdxAtomic.store(readIdx + to_send, std::memory_order_release); // returns space to producer
 
 	numBytesSendingNow = to_send * 4;
 	return true;

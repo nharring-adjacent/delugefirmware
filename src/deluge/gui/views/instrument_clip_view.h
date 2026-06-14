@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/keyboard/column_controls/chord.h"
 #include "gui/views/clip_view.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -110,6 +111,22 @@ public:
 	ActionResult commandExitScaleMode();
 	/// Change current root note. AUDITION + SCALE or SCALE + AUDITION in scale mod.
 	ActionResult commandChangeRootNote(uint8_t yDisplay);
+
+	/// Toggle chord-stamp mode on the current clip. SHIFT + KEYBOARD.
+	/// When on, tapping a sidebar audition pad while a main-grid step pad is held stamps a chord at the held step,
+	/// rooted at the held row's pitch, voiced by the tapped sidebar chord type.
+	ActionResult commandToggleChordStampMode();
+	/// Sidebar press handler used when chord-stamp mode is active. Returns true if the press was consumed.
+	bool chordStampPadAction(int32_t yDisplay, int32_t velocity);
+	/// Stamp the chord intervals (beyond the root) at the position(s) of currently-held edit pads.
+	/// Returns the number of chord notes successfully stamped.
+	int32_t stampChordOnHeldNotes(deluge::gui::ui::keyboard::controls::ChordModeChord chord);
+	/// Mirror a length-edit `clearArea` from a root row to each non-root chord-interval row.
+	/// Lets a two-press length-extend on the root extend the whole stamped chord in one gesture.
+	void replayClearAreaOnChordRows(uint8_t rootYDisplay, int32_t areaStart, int32_t areaWidth,
+	                                bool actuallyExtendNoteAtStartOfArea, Action* action,
+	                                ModelStackWithTimelineCounter* modelStack);
+	void drawChordStampSidebarSquare(uint8_t yDisplay, RGB thisImage[]);
 
 	/// VERTICAL ENCODER ACTION related
 	ActionResult verticalEncoderAction(int32_t offset, bool inCardRoutine) override;
@@ -352,6 +369,15 @@ public:
 private:
 	bool doneAnyNudgingSinceFirstEditPadPress{};
 	bool offsettingNudgeNumberDisplay{};
+
+	// Chord-stamp mode: which sidebar chord pad is currently armed for stamping.
+	// `activeChordStampSelection` follows live-press state; `defaultChordStampSelection` is the sticky pinned chord
+	// (cycled on release). Mirrors ChordColumn's activeChord/defaultChord.
+	deluge::gui::ui::keyboard::controls::ChordModeChord activeChordStampSelection{
+	    deluge::gui::ui::keyboard::controls::NO_CHORD};
+	deluge::gui::ui::keyboard::controls::ChordModeChord defaultChordStampSelection{
+	    deluge::gui::ui::keyboard::controls::NO_CHORD};
+	uint8_t chordStampPadHeld{0xff}; // yDisplay of currently-held sidebar chord pad, or 0xff if none
 
 	uint8_t flashScaleModeLedErrorCount{};
 

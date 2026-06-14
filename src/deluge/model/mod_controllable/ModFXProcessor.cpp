@@ -80,6 +80,11 @@ void ModFXProcessor::processModFX(std::span<StereoSample> buffer, const ModFXTyp
 			processModFXBuffer<ModFXType::DIMENSION>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
 			                                         thisModFXDelayDepth, feedback, AudioEngine::renderInStereo);
 			break;
+		case ModFXType::FREQ_SHIFT:
+			for (StereoSample& sample : buffer) {
+				sample = processOneFreqShiftSample(sample, modFXRate, modFXDepth);
+			}
+			break;
 		}
 	}
 }
@@ -242,8 +247,55 @@ StereoSample ModFXProcessor::processOneModFXSample(StereoSample sample, int32_t 
 	return sample;
 }
 
+StereoSample ModFXProcessor::processOneFreqShiftSample(StereoSample sample, int32_t modFXRate, int32_t modFXDepth) {
+	// Hilbert transform coefficients (Q31)
+	static constexpr int32_t b1[3] = {347372236, 1574175515, 2030113945};
+	static constexpr int32_t b2[3] = {1029505803, 1881662970, 2097011985};
+
+	auto processAPF = [](int32_t x, int32_t& xp, int32_t& yp, int32_t a) {
+		int32_t diff = yp - x;
+		int32_t y = (multiply_32x32_rshift32_rounded(a, diff) << 1) + xp;
+		xp = x;
+		yp = y;
+		return y;
+	};
+
+	StereoSample real = sample;
+	StereoSample imag = sample;
+
+	for (int i = 0; i < 3; ++i) {
+		real.l = processAPF(real.l, hilbertMemory[0][0][i].l, hilbertMemory[0][0][i].r, b1[i]);
+		real.r = processAPF(real.r, hilbertMemory[1][0][i].l, hilbertMemory[1][0][i].r, b1[i]);
+		imag.l = processAPF(imag.l, hilbertMemory[0][1][i].l, hilbertMemory[0][1][i].r, b2[i]);
+		imag.r = processAPF(imag.r, hilbertMemory[1][1][i].l, hilbertMemory[1][1][i].r, b2[i]);
+	}
+
+	// Oscillator
+	// modFXRate is typically -2^31 to 2^31-1.
+	// Map modFXRate to +/- some Hz.
+	uint32_t increment = (uint32_t)((int64_t)modFXRate >> 8);
+
+	freqShiftPhase += increment;
+
+	int32_t s = getSine(freqShiftPhase);
+	int32_t c = getSine(freqShiftPhase + 1073741824u);
+
+	// y = real * cos - imag * sin
+	StereoSample out;
+	out.l = (multiply_32x32_rshift32_rounded(real.l, c) << 1) - (multiply_32x32_rshift32_rounded(imag.l, s) << 1);
+	out.r = (multiply_32x32_rshift32_rounded(real.r, c) << 1) - (multiply_32x32_rshift32_rounded(imag.r, s) << 1);
+
+	// Mix dry/wet using modFXDepth
+	sample.l = multiply_32x32_rshift32_rounded(sample.l, ONE_Q31 - modFXDepth)
+	           + multiply_32x32_rshift32_rounded(out.l, modFXDepth);
+	sample.r = multiply_32x32_rshift32_rounded(sample.r, ONE_Q31 - modFXDepth)
+	           + multiply_32x32_rshift32_rounded(out.r, modFXDepth);
+	return sample;
+}
+
 StereoSample ModFXProcessor::processOnePhaserSample(StereoSample sample, int32_t modFXDepth, int32_t feedback,
-                                                    int32_t lfoOutput) { // "1" is sorta represented by 1073741824 here
+                                                    int32_t lfoOutput) {
+	// "1" is sorta represented by 1073741824 here
 	int32_t _a1 =
 	    1073741824 - multiply_32x32_rshift32_rounded((((uint32_t)lfoOutput + (uint32_t)2147483648) >> 1), modFXDepth);
 
@@ -274,6 +326,7 @@ void ModFXProcessor::resetMemory() {
 
 	else {
 		memset(allpassMemory, 0, sizeof(allpassMemory));
+		memset(hilbertMemory, 0, sizeof(hilbertMemory));
 		memset(&phaserMemory, 0, sizeof(phaserMemory));
 	}
 }

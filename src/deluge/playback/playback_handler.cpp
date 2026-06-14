@@ -139,11 +139,13 @@ void PlaybackHandler::midiRoutine() {
 // This function will be called repeatedly, at all times, to see if it's time to do a tick, and such
 void PlaybackHandler::routine() {
 
-	// Check analog clock input
-	if (triggerClockRisingEdgesProcessed != triggerClockRisingEdgesReceived) {
-		uint32_t time =
-		    triggerClockRisingEdgeTimes[triggerClockRisingEdgesProcessed & (TRIGGER_CLOCK_INPUT_NUM_TIMES_STORED - 1)];
-		triggerClockRisingEdgesProcessed++;
+	// Check analog clock input. SPSC: producer is the IRQ6 trigger-clock ISR, consumer is here.
+	// Acquire on the received counter pairs with the ISR's release after writing the slot.
+	uint32_t processed = __atomic_load_n(&triggerClockRisingEdgesProcessed, __ATOMIC_RELAXED);
+	uint32_t received = __atomic_load_n(&triggerClockRisingEdgesReceived, __ATOMIC_ACQUIRE);
+	if (processed != received) {
+		uint32_t time = triggerClockRisingEdgeTimes[processed & (TRIGGER_CLOCK_INPUT_NUM_TIMES_STORED - 1)];
+		__atomic_store_n(&triggerClockRisingEdgesProcessed, processed + 1, __ATOMIC_RELEASE);
 		analogClockRisingEdge(time);
 	}
 

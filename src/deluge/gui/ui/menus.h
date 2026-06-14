@@ -15,6 +15,7 @@
 #include "gui/menu_item/note_row/iterance_step_toggle.h"
 #include "gui/menu_item/note_row/probability.h"
 #include "gui/menu_item/osc/audio_recorder.h"
+#include "gui/menu_item/osc/source/cz_shape.h"
 #include "gui/menu_item/osc/source/wave_index.h"
 #include "gui/menu_item/osc/sync.h"
 #include "gui/menu_item/patch_cables.h"
@@ -40,6 +41,8 @@ extern gui::menu_item::patched_param::IntegerNonFM noiseMenu;
 extern gui::menu_item::osc::Sync oscSyncMenu;
 extern gui::menu_item::osc::source::WaveIndex source0WaveIndexMenu;
 extern gui::menu_item::osc::source::WaveIndex source1WaveIndexMenu;
+extern gui::menu_item::osc::source::CzShapeSelection source0CzShapeMenu;
+extern gui::menu_item::osc::source::CzShapeSelection source1CzShapeMenu;
 
 extern gui::menu_item::sample::Start sample0StartMenu;
 extern gui::menu_item::sample::Start sample1StartMenu;

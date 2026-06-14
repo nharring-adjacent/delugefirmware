@@ -64,11 +64,25 @@ morph = MultiModeMenu(
     title="STRING_FOR_HPF_MORPH",
 )
 
+table = Menu(
+    "filter::FormantTable",
+    "hpfTableMenu",
+    [
+        "{name}",
+        "params::UNPATCHED_HPF_FORMANT_TABLE",
+        "filter::FilterSlot::HPF",
+    ],
+    "filter/hpf/table.md",
+    name="STRING_FOR_FORMANT_TABLE_SHORT",
+    title="STRING_FOR_FORMANT_TABLE",
+    available_when="HPF is in FORMANT mode",
+)
+
 menu = Submenu(
     "HorizontalMenu",
     "hpfMenu",
     ["{title}", "%%CHILDREN%%"],
     "filter/hpf/index.md",
-    [mode, freq, res, morph],
+    [mode, freq, res, morph, table],
     name="STRING_FOR_HPF",
 )

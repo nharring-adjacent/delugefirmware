@@ -155,6 +155,10 @@ static inline q31_t multiply_32x32_rshift32_rounded(q31_t a, q31_t b) {
 	return (int32_t)(((int64_t)a * b + 0x80000000) >> 32);
 }
 
+static inline q31_t q31_mult(q31_t a, q31_t b) {
+	return (q31_t)((int64_t)multiply_32x32_rshift32(a, b) * 2);
+}
+
 // Multiplies A and B, adds to sum, and returns output
 static inline q31_t multiply_accumulate_32x32_rshift32(q31_t sum, q31_t a, q31_t b) {
 	return (int32_t)(((((int64_t)sum) << 32) + ((int64_t)a * b)) >> 32);
@@ -175,10 +179,15 @@ static inline q31_t multiply_subtract_32x32_rshift32_rounded(q31_t sum, q31_t a,
 	return (int32_t)((((((int64_t)sum) << 32) - ((int64_t)a * b)) + 0x80000000) >> 32);
 }
 
-// computes limit((val >> rshift), 2**bits)
+// Saturate `val` to a signed `bits`-bit range — matches the ARM `ssat` instruction used on
+// hardware: clamps to [-2^(bits-1), 2^(bits-1)-1]. (The previous fallback returned
+// `min(val, 1 << bits)`, which used the wrong ceiling, never clamped the negative side, and
+// could itself overflow when the caller shifted the result back up.)
 template <uint8_t bits>
 static inline int32_t signed_saturate(int32_t val) {
-	return std::min(val, 1 << bits);
+	constexpr int32_t max = (int32_t)((1u << (bits - 1)) - 1u);
+	constexpr int32_t min = -max - 1;
+	return val > max ? max : (val < min ? min : val);
 }
 
 static inline int32_t add_saturate(int32_t a, int32_t b) __attribute__((always_inline, unused));
@@ -306,7 +315,9 @@ public:
 	constexpr explicit FixedPoint(T value) noexcept : value_(static_cast<BaseType>(value) << fractional_bits) {}
 
 	/// @brief Convert from a float to a fixed point number
-	/// @note VFP instruction - 1 cycle for issue, 4 cycles result latency
+	/// @note VFP instruction on ARM - 1 cycle for issue, 4 cycles result latency.
+	///       Host (non-ARM) builds fall back to the constant-evaluated arithmetic path so this
+	///       header parses cleanly on x86 — the inline VFP asm has ARM-only operand constraints.
 	constexpr explicit FixedPoint(float value) noexcept {
 		if constexpr (std::is_constant_evaluated()) {
 			value *= FixedPoint::one();
@@ -319,24 +330,41 @@ public:
 			}
 		}
 		else {
+#if defined(__arm__)
 			asm("vcvt.s32.f32 %0, %1, %2" : "=t"(value) : "t"(value), "I"(fractional_bits));
 			value_ = std::bit_cast<int32_t>(value); // NOLINT
+#else
+			value *= FixedPoint::one();
+			if constexpr (rounded) {
+				value_ = static_cast<BaseType>((value >= 0.0f) ? std::ceil(value) : std::floor(value));
+			}
+			else {
+				value_ = static_cast<BaseType>(value);
+			}
+#endif
 		}
 	}
 
 	/// @brief Explicit conversion to float
-	/// @note VFP instruction - 1 cycle for issue, 4 cycles result latency
+	/// @note VFP instruction on ARM - 1 cycle for issue, 4 cycles result latency.
+	///       Host (non-ARM) builds fall back to the constant-evaluated path; see note on the
+	///       float ctor above for why the ARM asm is gated.
 	constexpr explicit operator float() const noexcept {
 		if constexpr (std::is_constant_evaluated()) {
 			return static_cast<float>(value_) / FixedPoint::one();
 		}
+#if defined(__arm__)
 		int32_t output = value_;
 		asm("vcvt.f32.s32 %0, %1, %2" : "=t"(output) : "t"(output), "I"(fractional_bits));
 		return std::bit_cast<float>(output);
+#else
+		return static_cast<float>(value_) / FixedPoint::one();
+#endif
 	}
 
 	/// @brief Convert from a double to a fixed point number
-	/// @note VFP instruction - 1 cycle for issue, 4 cycles result latency
+	/// @note VFP instruction on ARM - 1 cycle for issue, 4 cycles result latency.
+	///       Host (non-ARM) builds fall back to plain arithmetic.
 	constexpr explicit FixedPoint(double value) noexcept {
 		if constexpr (std::is_constant_evaluated()) {
 			value *= FixedPoint::one();
@@ -349,21 +377,36 @@ public:
 			}
 		}
 		else {
+#if defined(__arm__)
 			auto output = std::bit_cast<int64_t>(value);
 			asm("vcvt.s32.f64 %0, %1, %2" : "=w"(output) : "w"(output), "I"(fractional_bits));
 			value_ = static_cast<BaseType>(output);
+#else
+			value *= FixedPoint::one();
+			if constexpr (rounded) {
+				value_ = static_cast<BaseType>((value >= 0.0) ? std::ceil(value) : std::floor(value));
+			}
+			else {
+				value_ = static_cast<BaseType>(value);
+			}
+#endif
 		}
 	}
 
 	/// @brief Explicit conversion to double
-	/// @note VFP instruction - 1 cycle for issue, 4 cycles result latency
+	/// @note VFP instruction on ARM - 1 cycle for issue, 4 cycles result latency.
+	///       Host (non-ARM) builds fall back to plain arithmetic.
 	explicit operator double() const noexcept {
 		if constexpr (std::is_constant_evaluated()) {
 			return static_cast<double>(value_) / FixedPoint::one();
 		}
+#if defined(__arm__)
 		auto output = std::bit_cast<double>((int64_t)value_);
 		asm("vcvt.f64.s32 %0, %1, %2" : "=w"(output) : "w"(output), "I"(fractional_bits));
 		return output;
+#else
+		return static_cast<double>(value_) / FixedPoint::one();
+#endif
 	}
 
 	/// @brief Convert to a fixed point number with a different number of fractional bits

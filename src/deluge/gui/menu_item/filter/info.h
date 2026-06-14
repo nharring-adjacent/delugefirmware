@@ -49,7 +49,19 @@ public:
 	}
 	int32_t getModeValue() const {
 		if (slot == FilterSlot::HPF) {
-			return util::to_underlying(soundEditor.currentModControllable->hpfMode) - kFirstHPFMode;
+			// Index into kHpfModes — used to live as `enum - kFirstHPFMode` but that only worked
+			// when HPF-slot modes were contiguous in the enum. Now FORMANT/PHASER are HPF-eligible
+			// without being adjacent to SVF_BAND/SVF_NOTCH/HPLADDER, so explicit lookup it is.
+			FilterMode mode = soundEditor.currentModControllable->hpfMode;
+			if (mode == FilterMode::OFF) {
+				return kNumHPFModes; // Off is rendered last in the menu after all real modes.
+			}
+			for (int32_t i = 0; i < kNumHPFModes; ++i) {
+				if (kHpfModes[i] == mode) {
+					return i;
+				}
+			}
+			return 0; // Saved patch had an HPF mode that's no longer accepted: fall back to first.
 		}
 		else {
 			// Off is located past the HPFLadder, which isn't an option for the low pass filter (should it be?)
@@ -58,9 +70,23 @@ public:
 		}
 	}
 	void setMode(int32_t value) const { setModeForModControllable(value, soundEditor.currentModControllable); }
+	void setMode(::FilterMode mode) const {
+		if (slot == FilterSlot::LPF) {
+			soundEditor.currentModControllable->lpfMode = mode;
+		}
+		else {
+			soundEditor.currentModControllable->hpfMode = mode;
+		}
+	}
 	void setModeForModControllable(int32_t value, ModControllableAudio* modControllable) const {
 		if (slot == FilterSlot::HPF) {
-			modControllable->hpfMode = static_cast<FilterMode>(value + kFirstHPFMode);
+			// Past the end of the array is the "Off" menu entry.
+			if (value >= kNumHPFModes) {
+				modControllable->hpfMode = FilterMode::OFF;
+			}
+			else {
+				modControllable->hpfMode = kHpfModes[value];
+			}
 		}
 		else {
 			// num lpf modes counts off but there's HPF modes in the middle
@@ -70,6 +96,14 @@ public:
 			else {
 				modControllable->lpfMode = static_cast<FilterMode>(value);
 			}
+		}
+	}
+	void setModeForModControllable(::FilterMode mode, ModControllableAudio* modControllable) const {
+		if (slot == FilterSlot::LPF) {
+			modControllable->lpfMode = mode;
+		}
+		else {
+			modControllable->hpfMode = mode;
 		}
 	}
 	FilterParamType getFilterParamType() const { return type; }
@@ -85,7 +119,15 @@ public:
 	}
 	[[nodiscard]] bool isMorphable() const {
 		auto filter = dsp::filter::SpecificFilter(getMode());
-		return filter.getFamily() == dsp::filter::FilterFamily::SVF;
+		switch (filter.getFamily()) {
+		case dsp::filter::FilterFamily::SVF:
+		case dsp::filter::FilterFamily::FORMANT:
+		case dsp::filter::FilterFamily::COMB:
+		case dsp::filter::FilterFamily::PHASER:
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	bool isOn() const { return getMode() != ::FilterMode::OFF; }

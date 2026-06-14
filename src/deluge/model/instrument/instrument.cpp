@@ -142,6 +142,26 @@ bool Instrument::readTagFromFile(Deserializer& reader, char const* tagName) {
 	return true;
 }
 
+bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
+	bool clipChanged = Output::setActiveClip(modelStack, maySendMIDIPGMs);
+
+	if (clipChanged && isBusProcessor()) {
+		if (activeClip) {
+			ModelStackWithThreeMainThings* ms =
+			    modelStack->addOtherTwoThingsButNoNoteRow(toModControllable(), getParamManager(modelStack->song));
+			// Trigger a persistent voice at a high pitch (C8) with 0 velocity (just to run the processor)
+			((MelodicInstrument*)this)
+			    ->beginAuditioningForNote(ms->toWithTimelineCounter()->toWithSong(), 120, 0, nullptr);
+		}
+		else {
+			// If detaching clip, stop the background voice
+			((MelodicInstrument*)this)->stopAnyAuditioning(modelStack->toWithSong());
+		}
+	}
+
+	return clipChanged;
+}
+
 Clip* Instrument::createNewClipForArrangementRecording(ModelStack* modelStack) {
 
 	// Allocate memory for Clip
